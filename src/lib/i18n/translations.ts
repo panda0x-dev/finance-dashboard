@@ -3,6 +3,7 @@ import type { LocaleCode, MarketFilter } from "@/types/market";
 export interface TranslationDict {
   readonly brandName: string;
   readonly navDashboard: string;
+  readonly navRadar: string;
   readonly navPortfolio: string;
   readonly signIn: string;
   readonly account: string;
@@ -63,7 +64,22 @@ export interface TranslationDict {
   readonly signalStream: string;
   readonly signalSubtitle: string;
   readonly markRead: string;
+  readonly clearAll: string;
   readonly noSignals: string;
+  readonly notifInboxTab: string;
+  readonly notifAlertsTab: string;
+  readonly notifEmptyTitle: string;
+  readonly notifEmptyBody: string;
+  readonly notifNewAlert: string;
+  readonly notifAlertAbove: string;
+  readonly notifAlertBelow: string;
+  readonly notifSetAlert: string;
+  readonly notifAlertTargetPlaceholder: string;
+  readonly notifNoAlerts: string;
+  readonly notifTriggered: string;
+  readonly notifActive: string;
+  readonly notifRearm: string;
+  readonly detailSetAlert: string;
   readonly filterAll: string;
   readonly filterMovers: string;
   readonly filterPortfolio: string;
@@ -112,12 +128,59 @@ export interface TranslationDict {
   readonly detailPinWatchlist: string;
   readonly detailPinnedWatchlist: string;
   readonly detailAddToPortfolio: string;
+  readonly radarTitle: string;
+  readonly radarSubtitle: string;
+  readonly radarMacroRegime: string;
+  readonly radarMarketMatrix: string;
+  readonly radarLiveFeed: string;
+  readonly radarOpenRadar: string;
+  readonly radarActiveSignals: string;
+  readonly radarNoActiveSignals: string;
+  readonly radarFilterAll: string;
+  readonly radarFilterVolume: string;
+  readonly radarFilterBreakout: string;
+  readonly radarFilterIgnition: string;
+  readonly radarFilterDivergence: string;
+  readonly radarFilterRange: string;
+  readonly radarDirAll: string;
+  readonly radarDirBullish: string;
+  readonly radarDirBearish: string;
+  readonly radarMyAssets: string;
+  readonly radarLiveOnly: string;
+  readonly radarConfluenceOnly: string;
+  readonly radarConfluenceTag: string;
+  readonly radarViewCards: string;
+  readonly radarViewTable: string;
+  readonly radarSortScore: string;
+  readonly radarSortSigma: string;
+  readonly radarSortChange: string;
+  readonly radarSortNewest: string;
+  readonly radarSigmaLabel: string;
+  readonly radarRsiLabel: string;
+  readonly radarVwapLabel: string;
+  readonly radarStretched: string;
+  readonly radarConviction: string;
+  readonly radarIntradayRange: string;
+  readonly radarLastSession: string;
+  readonly radarLiveSession: string;
+  readonly radarCalmTitle: string;
+  readonly radarCalmBody: string;
+  readonly radarNotableMovers: string;
+  readonly radarInWatchlist: string;
+  readonly radarInPortfolio: string;
+  readonly radarClearMarketFilter: string;
+  readonly radarPause: string;
+  readonly radarResume: string;
+  readonly radarRefresh: string;
+  readonly radarPausedHint: string;
+  readonly radarScanCadence: string;
 }
 
 export const TRANSLATIONS: Record<LocaleCode, TranslationDict> = {
   en: {
     brandName: "finance dashboard",
     navDashboard: "Dashboard",
+    navRadar: "Radar",
     navPortfolio: "Portfolio",
     signIn: "Sign in",
     account: "Settings",
@@ -184,10 +247,25 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDict> = {
     preMarket: "Pre-Market",
     opensIn: "Opens in",
     closesIn: "Closes in",
-    signalStream: "Market Pulse",
-    signalSubtitle: "Standout moves & session updates",
+    signalStream: "Alerts & Inbox",
+    signalSubtitle: "Personal price alerts, watchlist & session events",
     markRead: "Mark read",
-    noSignals: "Markets are trading calmly within normal volatility ranges.",
+    clearAll: "Clear",
+    noSignals: "You're all caught up.",
+    notifInboxTab: "Inbox",
+    notifAlertsTab: "Price Alerts",
+    notifEmptyTitle: "All quiet",
+    notifEmptyBody: "Triggered price alerts, critical watchlist/portfolio moves, and imminent session transitions appear here.",
+    notifNewAlert: "New alert",
+    notifAlertAbove: "Above ≥",
+    notifAlertBelow: "Below ≤",
+    notifSetAlert: "Set alert",
+    notifAlertTargetPlaceholder: "Target price",
+    notifNoAlerts: "No price alerts set yet. Add one for any asset to get notified the instant it crosses your level.",
+    notifTriggered: "Triggered",
+    notifActive: "Active",
+    notifRearm: "Re-arm",
+    detailSetAlert: "Alert",
     filterAll: "All",
     filterMovers: "Movers",
     filterPortfolio: "Portfolio",
@@ -236,10 +314,57 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDict> = {
     detailPinWatchlist: "Watchlist",
     detailPinnedWatchlist: "Watching",
     detailAddToPortfolio: "Add to Portfolio",
+    radarTitle: "Pulse Radar",
+    radarSubtitle: "Cross-market regime, session heat & live anomaly scanner",
+    radarMacroRegime: "Macro Regime & Flow",
+    radarMarketMatrix: "Cross-Market Heat Matrix",
+    radarLiveFeed: "Live Signal Feed",
+    radarOpenRadar: "Open Pulse Radar",
+    radarActiveSignals: "active signals",
+    radarNoActiveSignals: "Calm tape",
+    radarFilterAll: "All",
+    radarFilterVolume: "Volume",
+    radarFilterBreakout: "Breakout",
+    radarFilterIgnition: "Ignition",
+    radarFilterDivergence: "Divergence",
+    radarFilterRange: "Day Extreme",
+    radarDirAll: "Both",
+    radarDirBullish: "Bullish",
+    radarDirBearish: "Bearish",
+    radarMyAssets: "My Assets",
+    radarLiveOnly: "Live Sessions",
+    radarConfluenceOnly: "Confluence",
+    radarConfluenceTag: "factors",
+    radarViewCards: "Cards",
+    radarViewTable: "Screener",
+    radarSortScore: "Score",
+    radarSortSigma: "σ-Move",
+    radarSortChange: "24h %",
+    radarSortNewest: "Newest",
+    radarSigmaLabel: "σ-Move",
+    radarRsiLabel: "RSI(14)",
+    radarVwapLabel: "VWAP",
+    radarStretched: "Stretched",
+    radarConviction: "Score",
+    radarIntradayRange: "24h Range",
+    radarLastSession: "Last Session",
+    radarLiveSession: "Live",
+    radarCalmTitle: "No matching high-conviction anomalies right now",
+    radarCalmBody: "Markets are moving within normal ranges for this filter. Top volatility-adjusted movers are highlighted below.",
+    radarNotableMovers: "Notable Movers Right Now",
+    radarInWatchlist: "Watchlist",
+    radarInPortfolio: "Portfolio",
+    radarClearMarketFilter: "All markets",
+    radarPause: "Pause",
+    radarResume: "Resume",
+    radarRefresh: "Refresh",
+    radarPausedHint: "Paused",
+    radarScanCadence: "Updates every 15s",
   },
   tr: {
     brandName: "finance dashboard",
     navDashboard: "Panel",
+    navRadar: "Radar",
     navPortfolio: "Portföy",
     signIn: "Giriş",
     account: "Ayarlar",
@@ -306,10 +431,25 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDict> = {
     preMarket: "Seans Öncesi",
     opensIn: "Açılışa",
     closesIn: "Kapanışa",
-    signalStream: "Piyasa Nabzı",
-    signalSubtitle: "Öne çıkan hareketler ve borsa seans durumu",
+    signalStream: "Bildirimler & Alarmlar",
+    signalSubtitle: "Fiyat alarmları, izleme listesi ve seans olayları",
     markRead: "Okundu",
-    noSignals: "Piyasalar şu an olağan volatilite bandında sakin seyrediyor.",
+    clearAll: "Temizle",
+    noSignals: "Yeni bildirimin yok.",
+    notifInboxTab: "Gelen Kutusu",
+    notifAlertsTab: "Fiyat Alarmları",
+    notifEmptyTitle: "Her şey sakin",
+    notifEmptyBody: "Tetiklenen fiyat alarmların, portföy/izleme listendeki önemli hareketler ve yaklaşan seans açılışları burada görünür.",
+    notifNewAlert: "Yeni alarm",
+    notifAlertAbove: "Üzerine ≥",
+    notifAlertBelow: "Altına ≤",
+    notifSetAlert: "Alarm kur",
+    notifAlertTargetPlaceholder: "Hedef fiyat",
+    notifNoAlerts: "Henüz fiyat alarmın yok. Herhangi bir varlık için hedef fiyat ekleyerek anlık uyarı alabilirsin.",
+    notifTriggered: "Tetiklendi",
+    notifActive: "Aktif",
+    notifRearm: "Yeniden kur",
+    detailSetAlert: "Alarm",
     filterAll: "Tümü",
     filterMovers: "Hareketler",
     filterPortfolio: "Portföy",
@@ -358,6 +498,52 @@ export const TRANSLATIONS: Record<LocaleCode, TranslationDict> = {
     detailPinWatchlist: "İzle",
     detailPinnedWatchlist: "İzleniyor",
     detailAddToPortfolio: "Portföye Ekle",
+    radarTitle: "Pulse Radar",
+    radarSubtitle: "Piyasa rejimi, seans ısı haritası ve canlı anomali tarayıcısı",
+    radarMacroRegime: "Makro Rejim & Akış",
+    radarMarketMatrix: "Piyasa Isı Matrisi",
+    radarLiveFeed: "Canlı Sinyal Akışı",
+    radarOpenRadar: "Pulse Radar'ı Aç",
+    radarActiveSignals: "aktif sinyal",
+    radarNoActiveSignals: "Sakin piyasa",
+    radarFilterAll: "Tümü",
+    radarFilterVolume: "Hacim",
+    radarFilterBreakout: "Kırılım",
+    radarFilterIgnition: "İvme",
+    radarFilterDivergence: "Ayrışma",
+    radarFilterRange: "Gün Ucu",
+    radarDirAll: "Tümü",
+    radarDirBullish: "Yükseliş",
+    radarDirBearish: "Düşüş",
+    radarMyAssets: "Varlıklarım",
+    radarLiveOnly: "Açık Seans",
+    radarConfluenceOnly: "Çoklu Teyit",
+    radarConfluenceTag: "teyit",
+    radarViewCards: "Kart",
+    radarViewTable: "Tarayıcı",
+    radarSortScore: "Skor",
+    radarSortSigma: "σ-Hareket",
+    radarSortChange: "24s %",
+    radarSortNewest: "En Yeni",
+    radarSigmaLabel: "σ-Hareket",
+    radarRsiLabel: "RSI(14)",
+    radarVwapLabel: "VWAP",
+    radarStretched: "Aşırı",
+    radarConviction: "Skor",
+    radarIntradayRange: "24s Bant",
+    radarLastSession: "Son Seans",
+    radarLiveSession: "Canlı",
+    radarCalmTitle: "Bu filtrede yüksek güçlü anomali yok",
+    radarCalmBody: "Piyasalar seçili filtrede olağan bant içinde seyrediyor. Şu an öne çıkan hareketli varlıklar aşağıda listeleniyor.",
+    radarNotableMovers: "Şu An Öne Çıkan Hareketler",
+    radarInWatchlist: "İzleme",
+    radarInPortfolio: "Portföy",
+    radarClearMarketFilter: "Tüm piyasalar",
+    radarPause: "Duraklat",
+    radarResume: "Sürdür",
+    radarRefresh: "Yenile",
+    radarPausedHint: "Duraklatıldı",
+    radarScanCadence: "15sn'de bir güncellenir",
   },
 };
 
@@ -435,14 +621,14 @@ export function localizeAssetName(name: string, locale: LocaleCode): string {
 export function formatTimeAgo(ts: number, locale: LocaleCode): string {
   const s = Math.max(0, Math.floor((Date.now() - ts) / 1000));
   if (locale === "tr") {
-    if (s < 60) return `${s}sn`;
+    if (s < 60) return "az önce";
     const m = Math.floor(s / 60);
     if (m < 60) return `${m}dk`;
     const h = Math.floor(m / 60);
     if (h < 24) return `${h}sa`;
     return `${Math.floor(h / 24)}g`;
   }
-  if (s < 60) return `${s}s`;
+  if (s < 60) return "just now";
   const m = Math.floor(s / 60);
   if (m < 60) return `${m}m`;
   const h = Math.floor(m / 60);

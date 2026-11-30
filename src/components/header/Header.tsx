@@ -12,6 +12,8 @@ export function Header() {
     activeTab,
     setActiveTab,
     streamHealth,
+    anomalies,
+    liveSignalCount,
     preferences,
     setTheme,
     setLocale,
@@ -52,7 +54,7 @@ export function Header() {
               height={32}
               className="h-8 w-8 shrink-0 object-contain"
             />
-            <div className="flex flex-col justify-center">
+            <div className="hidden flex-col justify-center sm:flex">
               <div className="flex items-center gap-1.5">
                 <span className="text-[14px] font-semibold lowercase leading-none tracking-tight text-[var(--text-primary)] sm:text-[15px]">
                   {t.brandName}
@@ -86,7 +88,7 @@ export function Header() {
             <button
               type="button"
               onClick={() => setActiveTab("dashboard")}
-              className={`h-full rounded-md px-2.5 text-xs font-medium transition-colors duration-150 sm:px-3 ${
+              className={`h-full rounded-md px-2 text-xs font-medium transition-colors duration-150 sm:px-3 ${
                 activeTab === "dashboard"
                   ? "zen-pill-active shadow-xs"
                   : "text-[var(--text-secondary)] hover:bg-[var(--bg-btn-hover)] hover:text-[var(--text-primary)]"
@@ -96,8 +98,30 @@ export function Header() {
             </button>
             <button
               type="button"
+              onClick={() => setActiveTab("radar")}
+              className={`inline-flex h-full items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors duration-150 sm:px-3 ${
+                activeTab === "radar"
+                  ? "zen-pill-active shadow-xs"
+                  : "text-[var(--text-secondary)] hover:bg-[var(--bg-btn-hover)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              <span>{t.navRadar}</span>
+              {anomalies.length > 0 && (
+                <span
+                  className={`num hidden h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9.5px] font-bold leading-none sm:inline-flex ${
+                    liveSignalCount > 0
+                      ? "bg-[#22c55e]/15 text-[var(--color-up)]"
+                      : "bg-[var(--bg-btn-subtle)] text-[var(--text-secondary)]"
+                  }`}
+                >
+                  {anomalies.length}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
               onClick={() => setActiveTab("portfolio")}
-              className={`h-full rounded-md px-2.5 text-xs font-medium transition-colors duration-150 sm:px-3 ${
+              className={`h-full rounded-md px-2 text-xs font-medium transition-colors duration-150 sm:px-3 ${
                 activeTab === "portfolio"
                   ? "zen-pill-active shadow-xs"
                   : "text-[var(--text-secondary)] hover:bg-[var(--bg-btn-hover)] hover:text-[var(--text-primary)]"

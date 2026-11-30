@@ -306,7 +306,9 @@ export function getFooterSessionLine(
 }
 
 /**
- * Generates localized (EN / TR) exchange session notifications for Market Pulse.
+ * Generates genuine time-bound exchange session transition notifications ONLY
+ * (within 30m of opening, within 30m after opening, or within 30m of closing).
+ * Passive "market closed / open" status rows are never emitted as notifications.
  */
 export function buildExchangeSessionEvents(
   now = new Date(),
@@ -316,81 +318,106 @@ export function buildExchangeSessionEvents(
   const ts = now.getTime();
   const isTr = locale === "tr";
 
+  // 1. US Equities (NYSE / NASDAQ): 09:30 - 16:00 ET Mon-Fri
   const ny = getZonedClock(now, "America/New_York");
   const usInfo = getMarketSessionInfo("SP500", "AAPL", now);
   const usCd = formatCountdownShort(usInfo.countdownMinutes, locale);
+  const isNyWeekday = ny.weekday >= 1 && ny.weekday <= 5;
+  const nyOpen = 9 * 60 + 30;
+  const nyClose = 16 * 60;
 
-  if (usInfo.state === "open") {
-    events.push({
-      id: `session:us:open:${ny.dateKey}`,
-      category: "SESSION",
-      title: isTr ? "ABD Borsaları Açık" : "US Equities Session Open",
-      body: isTr
-        ? `NYSE ve Nasdaq seansı aktif (kapanışa ${usCd}).`
-        : `NYSE & Nasdaq continuous trading is active (${usCd} until close).`,
-      market: "SP500",
-      metricBadge: isTr ? "AÇIK · ABD" : "OPEN · NY",
-      direction: "bullish",
-      timestamp: ts,
-    });
-  } else if (usInfo.state === "pre") {
-    events.push({
-      id: `session:us:pre:${ny.dateKey}`,
-      category: "SESSION",
-      title: isTr ? "ABD Seans Öncesi İşlemler" : "US Pre-Market Active",
-      body: isTr
-        ? `Wall Street açılış ziline ${usCd} kaldı (09:30 ET).`
-        : `Opening bell in ${usCd} (09:30 ET).`,
-      market: "SP500",
-      metricBadge: isTr ? "ÖN SEANS" : "PRE-MKT",
-      direction: "neutral",
-      timestamp: ts,
-    });
-  } else {
-    events.push({
-      id: `session:us:closed:${ny.dateKey}`,
-      category: "SESSION",
-      title: isTr ? "ABD Borsaları Kapalı" : "US Equities Session Closed",
-      body: isTr
-        ? `NYSE ve Nasdaq seansı kapalı. Yeni seans açılışına ${usCd} kaldı.`
-        : `NYSE & Nasdaq session is closed. Opens in ${usCd}.`,
-      market: "SP500",
-      metricBadge: isTr ? "KAPALI" : "CLOSED",
-      direction: "neutral",
-      timestamp: ts,
-    });
+  if (isNyWeekday) {
+    if (usInfo.state === "pre" && nyOpen - ny.minutesOfDay <= 30 && nyOpen - ny.minutesOfDay > 0) {
+      events.push({
+        id: `session:us:opening:${ny.dateKey}`,
+        category: "SESSION",
+        title: isTr ? "ABD borsaları açılmak üzere" : "US equities opening soon",
+        body: isTr
+          ? `NYSE ve Nasdaq açılış ziline ${usCd} kaldı.`
+          : `NYSE & Nasdaq opening bell in ${usCd}.`,
+        market: "SP500",
+        metricBadge: isTr ? "AÇILIŞ" : "OPENING",
+        direction: "neutral",
+        timestamp: ts,
+      });
+    } else if (usInfo.state === "open" && ny.minutesOfDay - nyOpen <= 30) {
+      events.push({
+        id: `session:us:opened:${ny.dateKey}`,
+        category: "SESSION",
+        title: isTr ? "ABD borsaları açıldı" : "US equities session opened",
+        body: isTr
+          ? `NYSE ve Nasdaq sürekli işlem seansı başladı.`
+          : `NYSE & Nasdaq regular trading session is underway.`,
+        market: "SP500",
+        metricBadge: isTr ? "AÇILDI" : "OPENED",
+        direction: "bullish",
+        timestamp: ts,
+      });
+    } else if (usInfo.state === "open" && nyClose - ny.minutesOfDay <= 30) {
+      events.push({
+        id: `session:us:closing:${ny.dateKey}`,
+        category: "SESSION",
+        title: isTr ? "ABD seansı kapanmak üzere" : "US equities closing soon",
+        body: isTr
+          ? `Wall Street kapanış ziline ${usCd} kaldı.`
+          : `NYSE & Nasdaq closing bell in ${usCd}.`,
+        market: "SP500",
+        metricBadge: isTr ? "KAPANIŞ" : "CLOSING",
+        direction: "neutral",
+        timestamp: ts,
+      });
+    }
   }
 
+  // 2. Borsa Istanbul (BIST): 10:00 - 18:00 TRT Mon-Fri
   const ist = getZonedClock(now, "Europe/Istanbul");
   const bistInfo = getMarketSessionInfo("BIST", "THYAO.IS", now);
   const bistCd = formatCountdownShort(bistInfo.countdownMinutes, locale);
+  const isIstWeekday = ist.weekday >= 1 && ist.weekday <= 5;
+  const bistOpen = 10 * 60;
+  const bistClose = 18 * 60;
 
-  if (bistInfo.state === "open") {
-    events.push({
-      id: `session:bist:open:${ist.dateKey}`,
-      category: "SESSION",
-      title: isTr ? "Borsa İstanbul Seansı Açık" : "Borsa Istanbul Session Open",
-      body: isTr
-        ? `BIST sürekli işlem seansı aktif (18:00 kapanışına ${bistCd}).`
-        : `BIST equity market is actively trading (${bistCd} until 18:00 TRT close).`,
-      market: "BIST",
-      metricBadge: isTr ? "AÇIK · BIST" : "OPEN · IST",
-      direction: "bullish",
-      timestamp: ts,
-    });
-  } else {
-    events.push({
-      id: `session:bist:closed:${ist.dateKey}`,
-      category: "SESSION",
-      title: isTr ? "Borsa İstanbul Kapalı" : "Borsa Istanbul Session Closed",
-      body: isTr
-        ? `BIST seansı kapalı. Yeni işlem günü açılışına ${bistCd} kaldı.`
-        : `BIST continuous session is closed. Opens in ${bistCd}.`,
-      market: "BIST",
-      metricBadge: isTr ? "KAPALI" : "CLOSED",
-      direction: "neutral",
-      timestamp: ts,
-    });
+  if (isIstWeekday) {
+    if (bistInfo.state === "closed" && bistOpen - ist.minutesOfDay <= 30 && bistOpen - ist.minutesOfDay > 0) {
+      events.push({
+        id: `session:bist:opening:${ist.dateKey}`,
+        category: "SESSION",
+        title: isTr ? "Borsa İstanbul açılmak üzere" : "Borsa Istanbul opening soon",
+        body: isTr
+          ? `BIST seans açılışına ${bistCd} kaldı.`
+          : `BIST continuous session opens in ${bistCd}.`,
+        market: "BIST",
+        metricBadge: isTr ? "AÇILIŞ" : "OPENING",
+        direction: "neutral",
+        timestamp: ts,
+      });
+    } else if (bistInfo.state === "open" && ist.minutesOfDay - bistOpen <= 30) {
+      events.push({
+        id: `session:bist:opened:${ist.dateKey}`,
+        category: "SESSION",
+        title: isTr ? "Borsa İstanbul açıldı" : "Borsa Istanbul opened",
+        body: isTr
+          ? `BIST sürekli işlem seansı başladı.`
+          : `BIST equity market is now open for trading.`,
+        market: "BIST",
+        metricBadge: isTr ? "AÇILDI" : "OPENED",
+        direction: "bullish",
+        timestamp: ts,
+      });
+    } else if (bistInfo.state === "open" && bistClose - ist.minutesOfDay <= 30) {
+      events.push({
+        id: `session:bist:closing:${ist.dateKey}`,
+        category: "SESSION",
+        title: isTr ? "Borsa İstanbul kapanmak üzere" : "Borsa Istanbul closing soon",
+        body: isTr
+          ? `BIST seans kapanışına ${bistCd} kaldı.`
+          : `BIST session closes in ${bistCd}.`,
+        market: "BIST",
+        metricBadge: isTr ? "KAPANIŞ" : "CLOSING",
+        direction: "neutral",
+        timestamp: ts,
+      });
+    }
   }
 
   return events;

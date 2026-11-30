@@ -184,38 +184,14 @@ export const SortableAssetCard = React.memo(function SortableAssetCard({
           </div>
         </div>
 
-        {(holding || anomaly) && (
+        {holding && (
           <div className="flex shrink-0 items-center gap-1.5">
-            {holding && (
-              <span
-                title={`${holding.quantity} ${asset.symbol} (${formatMoney(holdingValue, displayCurrency)})`}
-                className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-black/15 text-[var(--text-secondary)]"
-              >
-                <Briefcase className="h-3 w-3" />
-              </span>
-            )}
-
-            {anomaly && (
-              <span
-                title={`${anomaly.metricLabel}: ${anomaly.headline}`}
-                className="relative flex h-2.5 w-2.5 items-center justify-center"
-              >
-                <span
-                  className={`zen-pulse-ring absolute inline-flex h-full w-full rounded-full ${
-                    anomaly.direction === "bearish"
-                      ? "bg-[var(--color-down)]"
-                      : "bg-[var(--color-up)]"
-                  }`}
-                />
-                <span
-                  className={`relative inline-flex h-1.5 w-1.5 rounded-full ${
-                    anomaly.direction === "bearish"
-                      ? "bg-[var(--color-down)]"
-                      : "bg-[var(--color-up)]"
-                  }`}
-                />
-              </span>
-            )}
+            <span
+              title={`${holding.quantity} ${asset.symbol} (${formatMoney(holdingValue, displayCurrency)})`}
+              className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-black/15 text-[var(--text-secondary)]"
+            >
+              <Briefcase className="h-3 w-3" />
+            </span>
           </div>
         )}
       </div>
@@ -245,6 +221,34 @@ export const SortableAssetCard = React.memo(function SortableAssetCard({
           {formatSignedPercent(asset.change24h)}
         </span>
       </div>
+
+      {/* Bottom-Left Quiet Pulse Radar Indicator (fades smoothly to chart trigger on hover) */}
+      {anomaly && (
+        <div className="pointer-events-none absolute bottom-3 left-3 z-15 transition-opacity duration-150 group-hover:opacity-0">
+          <span
+            title={`${anomaly.headline} — ${anomaly.summary}`}
+            className={`num inline-flex items-center gap-1.5 text-[10.5px] font-medium leading-none tracking-tight ${
+              anomaly.direction === "bearish"
+                ? "text-[var(--color-down)]"
+                : "text-[var(--color-up)]"
+            }`}
+          >
+            <span
+              className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                anomaly.direction === "bearish"
+                  ? "bg-[var(--color-down)]"
+                  : "bg-[var(--color-up)]"
+              }`}
+            />
+            <span>{anomaly.shortTag || anomaly.metricLabel}</span>
+            {(anomaly.confluences?.length ?? 0) > 1 && (
+              <span className="opacity-70">
+                +{anomaly.confluences.length - 1}
+              </span>
+            )}
+          </span>
+        </div>
+      )}
 
       {/* Hover-revealed Frosted Chart Trigger Button */}
       <div className="absolute bottom-3 left-3 z-20">

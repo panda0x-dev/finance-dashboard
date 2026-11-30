@@ -1,16 +1,28 @@
 import { describe, expect, it } from "vitest";
 import { buildSmoothSpline } from "@/lib/math/spline";
 import {
+  computeRsi14,
+  computeVwapDeltaPct,
   detectMarketDivergence,
+  detectMomentumIgnition,
+  detectRangeExtreme,
   detectRvolAnomaly,
   detectVolatilityBreakout,
   isNotableAssetSurge,
   scanMarketAnomalies,
 } from "@/lib/pulse-radar/engine";
+import {
+  computeMarketHeatMatrix,
+  computeMarketRegime,
+  winsorizedMean,
+} from "@/lib/pulse-radar/regime";
 import { SwrMemoryCache } from "@/lib/cache/swr-cache";
 import { convertCurrency, formatAssetPrice } from "@/lib/format/currency";
 import { getDeterministicMonogram } from "@/lib/logos/resolver";
-import { getMarketSessionInfo } from "@/lib/pulse-radar/sessions";
+import {
+  buildExchangeSessionEvents,
+  getMarketSessionInfo,
+} from "@/lib/pulse-radar/sessions";
 import { rankTrendingAssets } from "@/lib/pulse-radar/trending";
 import type { KlineBar, UnifiedAsset } from "@/types/market";
 
@@ -178,6 +190,149 @@ describe("Asset-Class Calibrated Pulse Radar Engine", () => {
 
     const scanned = scanMarketAnomalies([btc, sui]);
     expect(scanned.some((s) => s.assetId === "CRYPTO:SUI")).toBe(true);
+    expect(scanned[0]?.shortTag).toBeTruthy();
+    expect(scanned[0]?.score).toBeGreaterThanOrEqual(45);
+  });
+
+  it("detects intraday range extremes and computes macro regime & market heat matrix", () => {
+    const highPressStock: UnifiedAsset = {
+      id: "NASDAQ:AAPL",
+      symbol: "AAPL",
+      providerSymbol: "AAPL",
+      name: "Apple",
+      market: "NASDAQ",
+      currency: "USD",
+      price: 239.8,
+      change24h: 3.4,
+      volume24h: 55_000_000,
+      high24h: 240.0,
+      low24h: 231.0,
+      sparkline: [232, 235, 238, 239.8],
+      updatedAt: Date.now(),
+    };
+
+    const rangeSig = detectRangeExtreme(highPressStock, 101, "tr");
+    expect(rangeSig).not.toBeNull();
+    expect(rangeSig?.kind).toBe("RANGE_EXTREME");
+    expect(rangeSig?.shortTag).toBe("ZİRVE");
+
+    const vixLow: UnifiedAsset = {
+      id: "INDICES:VIX",
+      symbol: "VIX",
+      providerSymbol: "^VIX",
+      name: "CBOE Volatility",
+      market: "INDICES",
+      currency: "USD",
+      price: 13.5,
+      change24h: -5.2,
+      volume24h: 0,
+      high24h: 14.5,
+      low24h: 13.2,
+      sparkline: [14.2, 13.5],
+      updatedAt: Date.now(),
+    };
+
+    const btcUp: UnifiedAsset = {
+      id: "CRYPTO:BTC",
+      symbol: "BTC",
+      providerSymbol: "BTCUSDT",
+      name: "Bitcoin",
+      market: "CRYPTO",
+      currency: "USD",
+      price: 92_000,
+      change24h: 4.1,
+      volume24h: 28_000_000_000,
+      high24h: 92_500,
+      low24h: 88_000,
+      sparkline: [88_500, 90_000, 92_000],
+      updatedAt: Date.now(),
+    };
+
+    const regime = computeMarketRegime(
+      [highPressStock, vixLow, btcUp],
+      {
+        totalMarketCapUsd: 3_100_000_000_000,
+        totalVolume24hUsd: 120_000_000_000,
+        btcDominance: 58.2,
+        ethDominance: 12.1,
+        marketCapChange24h: 3.2,
+        momentumScore: 72,
+        momentumLabel: "Greed",
+        updatedAt: Date.now(),
+      },
+      "en"
+    );
+    expect(regime.regime).toBe("risk_on");
+    expect(regime.score).toBeGreaterThanOrEqual(60);
+
+    const matrix = computeMarketHeatMatrix(
+      [highPressStock, vixLow, btcUp],
+      rangeSig ? [rangeSig] : []
+    );
+    const nasdaqCell = matrix.find((c) => c.market === "NASDAQ");
+    expect(nasdaqCell?.signalCount).toBe(1);
+    expect(nasdaqCell?.breadthPct).toBe(100);
+    expect(regime.pillars).toHaveLength(4);
+  });
+
+  it("computes RSI-14, VWAP deviation, momentum ignition, multi-factor confluence, and outlier-resistant market means", () => {
+    // Rising 20-bar series with sharp 3-bar ignition thrust at the end
+    const klines: KlineBar[] = [];
+    for (let i = 0; i < 17; i++) {
+      const base = 100 + i * 0.05;
+      klines.push({
+        time: 1_700_000_000 + i * 3600,
+        open: base,
+        high: base + 0.3,
+        low: base - 0.3,
+        close: base + 0.05,
+        volume: 1000,
+      });
+    }
+    klines.push(
+      { time: 1_700_061_200, open: 100.9, high: 102.6, low: 100.8, close: 102.5, volume: 2200 },
+      { time: 1_700_064_800, open: 102.5, high: 104.4, low: 102.4, close: 104.2, volume: 3200 },
+      { time: 1_700_068_400, open: 104.2, high: 106.5, low: 104.1, close: 106.4, volume: 5200 }
+    );
+
+    const rsi = computeRsi14(klines.map((k) => k.close));
+    expect(rsi).not.toBeNull();
+    expect(rsi!).toBeGreaterThan(70);
+
+    const ignitingAsset: UnifiedAsset = {
+      id: "NASDAQ:META",
+      symbol: "META",
+      providerSymbol: "META",
+      name: "Meta Platforms",
+      market: "NASDAQ",
+      currency: "USD",
+      price: 106.4,
+      change24h: 6.4,
+      volume24h: 35_000_000,
+      high24h: 106.5,
+      low24h: 100.0,
+      sparkline: klines.map((k) => k.close),
+      klines,
+      updatedAt: Date.now(),
+    };
+
+    const vwapDelta = computeVwapDeltaPct(ignitingAsset);
+    expect(vwapDelta).not.toBeNull();
+    expect(vwapDelta!).toBeGreaterThan(1.5);
+
+    const ignition = detectMomentumIgnition(ignitingAsset, 101, "en");
+    expect(ignition).not.toBeNull();
+    expect(ignition?.kind).toBe("MOMENTUM_IGNITION");
+
+    // Multi-factor confluence: RVOL + Ignition + Range Extreme should aggregate & achieve A+ tier
+    const scanned = scanMarketAnomalies([ignitingAsset]);
+    expect(scanned[0]?.confluences.length).toBeGreaterThanOrEqual(2);
+    expect(scanned[0]?.tier).toBe("A+");
+    expect(scanned[0]?.quant.sigmaMove).toBeGreaterThan(2.5);
+
+    // Outlier-resistant winsorized mean should clamp a +121% single-coin outlier
+    const distorted = winsorizedMean([1.5, 2.0, 1.8, 121.5], 12);
+    expect(distorted).toBeLessThan(5);
   });
 });
 
@@ -279,9 +434,15 @@ describe("SWR Cache, Cross-Currency FX & Logo Monogram Fallbacks", () => {
     expect(cmeDuringBreak.state).toBe("closed");
     expect(cmeDuringBreak.countdownMinutes).toBe(30);
 
-    // Saturday 15:00 UTC -> Both FX and Commodity closed
+    // Saturday 15:00 UTC -> Both FX and Commodity closed, and zero passive session notifications emitted
     const satUtc = new Date("2026-01-17T15:00:00Z");
     expect(getMarketSessionInfo("FX", "EURUSD=X", satUtc).state).toBe("closed");
     expect(getMarketSessionInfo("COMMODITY", "GC=F", satUtc).state).toBe("closed");
+    expect(buildExchangeSessionEvents(satUtc, "tr")).toHaveLength(0);
+
+    // Wednesday 14:15 UTC in winter = 09:15 ET (15m before NYSE/NASDAQ open) -> emits genuine opening transition event
+    const usOpeningSoonUtc = new Date("2026-01-14T14:15:00Z");
+    const transitionEvents = buildExchangeSessionEvents(usOpeningSoonUtc, "en");
+    expect(transitionEvents.some((e) => e.id.startsWith("session:us:opening:"))).toBe(true);
   });
 });

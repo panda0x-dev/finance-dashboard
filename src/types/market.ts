@@ -9,7 +9,7 @@ export type MarketType =
 
 export type MarketFilter = "ALL" | MarketType;
 
-export type ActiveNavTab = "dashboard" | "portfolio";
+export type ActiveNavTab = "dashboard" | "radar" | "portfolio";
 
 export type ThemeMode = "dark" | "light";
 
@@ -81,9 +81,28 @@ export interface NewsItem {
 export type AnomalyKind =
   | "RVOL_SPIKE"
   | "VOLATILITY_BREAKOUT"
-  | "MARKET_DIVERGENCE";
+  | "MARKET_DIVERGENCE"
+  | "MOMENTUM_IGNITION"
+  | "RANGE_EXTREME";
 
 export type SignalSeverity = "elevated" | "high";
+
+export type SignalTier = "A+" | "A" | "B";
+
+export interface PulseConfluenceFactor {
+  readonly kind: AnomalyKind;
+  readonly shortTag: string;
+  readonly label: string;
+}
+
+export interface PulseQuantMetrics {
+  readonly sigmaMove: number;
+  readonly rsi14: number | null;
+  readonly vwapDeltaPct: number | null;
+  readonly rvolMultiple: number | null;
+  readonly rangePositionPct: number;
+  readonly overextended: boolean;
+}
 
 export interface PulseAnomaly {
   readonly id: string;
@@ -93,15 +112,41 @@ export interface PulseAnomaly {
   readonly market: MarketType;
   readonly kind: AnomalyKind;
   readonly severity: SignalSeverity;
+  readonly tier: SignalTier;
   readonly direction: "bullish" | "bearish" | "neutral";
   readonly headline: string;
   readonly summary: string;
   readonly metricLabel: string;
+  readonly shortTag: string;
   readonly metricValue: number;
+  readonly score: number;
+  readonly confluences: readonly PulseConfluenceFactor[];
+  readonly quant: PulseQuantMetrics;
+  readonly sessionState?: "open" | "pre" | "closed";
   readonly detectedAt: number;
 }
 
-export type NotificationCategory = "ANOMALY" | "PORTFOLIO" | "SESSION";
+export type NotificationCategory =
+  | "PRICE_ALERT"
+  | "ANOMALY"
+  | "PORTFOLIO"
+  | "SESSION";
+
+export type PriceAlertCondition = "above" | "below";
+
+export interface PriceAlert {
+  readonly id: string;
+  readonly assetId: string;
+  readonly symbol: string;
+  readonly name: string;
+  readonly market: MarketType;
+  readonly condition: PriceAlertCondition;
+  readonly targetPrice: number;
+  readonly currency: CurrencyCode;
+  readonly createdAt: number;
+  readonly triggeredAt?: number;
+  readonly triggeredPrice?: number;
+}
 
 export interface AutonomousNotification {
   readonly id: string;
@@ -164,7 +209,9 @@ export interface UserPreferencesState {
   readonly watchlistIds: readonly string[];
   readonly commodityIds: readonly string[];
   readonly portfolio: readonly PortfolioPosition[];
+  readonly priceAlerts: readonly PriceAlert[];
   readonly readNotificationIds: readonly string[];
+  readonly dismissedNotificationIds: readonly string[];
   readonly updatedAt: number;
 }
 

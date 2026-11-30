@@ -14,8 +14,14 @@ import {
   DEFAULT_GRID_CARD_IDS,
   DEFAULT_WATCHLIST_IDS,
 } from "@/lib/catalog/default-assets";
+import { convertCurrency, formatAssetPrice } from "@/lib/format/currency";
 import { TRANSLATIONS, type TranslationDict } from "@/lib/i18n/translations";
 import { scanMarketAnomalies } from "@/lib/pulse-radar/engine";
+import {
+  computeMarketRegime,
+  type MacroRegimeSnapshot,
+  type MarketRegimeKind,
+} from "@/lib/pulse-radar/regime";
 import { buildExchangeSessionEvents } from "@/lib/pulse-radar/sessions";
 import type {
   ActiveNavTab,
@@ -27,6 +33,8 @@ import type {
   MarketFilter,
   MarketSnapshotResponse,
   PortfolioPosition,
+  PriceAlert,
+  PriceAlertCondition,
   PublicUser,
   PulseAnomaly,
   SortOption,
@@ -39,6 +47,15 @@ import type {
 
 export type { ActiveNavTab, MarketFilter, SortOption };
 export type StreamHealth = "live" | "connecting" | "polling";
+
+export interface AlertToast {
+  readonly id: string;
+  readonly assetId: string;
+  readonly symbol: string;
+  readonly title: string;
+  readonly body: string;
+  readonly direction: "bullish" | "bearish";
+}
 
 interface BinanceMiniTickerMsg {
   s: string;
@@ -63,20 +80,33 @@ interface TerminalContextValue {
   readonly setActiveTab: (tab: ActiveNavTab) => void;
   readonly marketFilter: MarketFilter;
   readonly setMarketFilter: (filter: MarketFilter) => void;
+  readonly radarMarketFilter: MarketFilter;
+  readonly setRadarMarketFilter: (filter: MarketFilter) => void;
+  readonly openRadarForMarket: (filter: MarketFilter) => void;
   readonly sortOption: SortOption;
   readonly setSortOption: (sort: SortOption) => void;
   readonly streamHealth: StreamHealth;
   readonly assetsById: ReadonlyMap<string, UnifiedAsset>;
   readonly allAssets: readonly UnifiedAsset[];
+  readonly radarAssets: readonly UnifiedAsset[];
+  readonly radarUpdatedAt: number;
+  readonly radarPaused: boolean;
+  readonly setRadarPaused: (paused: boolean) => void;
+  readonly refreshRadarNow: () => void;
   readonly fxUsdTry: number;
   readonly cryptoStats: CryptoGlobalStats;
+  readonly macroRegime: MacroRegimeSnapshot;
   readonly anomalies: readonly PulseAnomaly[];
+  readonly liveSignalCount: number;
   readonly anomalyByAssetId: ReadonlyMap<string, PulseAnomaly>;
   readonly notifications: readonly AutonomousNotification[];
   readonly unreadCount: number;
   readonly user: PublicUser | null;
   readonly preferences: UserPreferencesState;
   readonly portfolioByAssetId: ReadonlyMap<string, PortfolioPosition>;
+  readonly activeAlertsByAssetId: ReadonlyMap<string, readonly PriceAlert[]>;
+  readonly activeToasts: readonly AlertToast[];
+  readonly dismissToast: (id: string) => void;
   readonly nowClock: Date;
   readonly lastSyncAt: number;
   readonly userDrawerOpen: boolean;
@@ -102,8 +132,21 @@ interface TerminalContextValue {
     input: Omit<PortfolioPosition, "id" | "updatedAt"> & { id?: string }
   ) => void;
   readonly removePortfolioPosition: (positionId: string) => void;
+  readonly addPriceAlert: (input: {
+    assetId: string;
+    symbol: string;
+    name: string;
+    market: UnifiedAsset["market"];
+    condition: PriceAlertCondition;
+    targetPrice: number;
+    currency: CurrencyCode;
+  }) => void;
+  readonly removePriceAlert: (alertId: string) => void;
+  readonly rearmPriceAlert: (alertId: string) => void;
   readonly markNotificationRead: (id: string) => void;
   readonly markAllNotificationsRead: () => void;
+  readonly dismissNotification: (id: string) => void;
+  readonly clearAllNotifications: () => void;
   readonly applyAuthenticatedSession: (
     user: PublicUser,
     prefs: UserPreferencesState
@@ -171,6 +214,14 @@ function buildInitialPreferences(
       activeMarketFilter: serverPrefs.activeMarketFilter ?? "ALL",
       sortOption: serverPrefs.sortOption ?? "custom",
       hiddenCardIds: serverPrefs.hiddenCardIds ?? [],
+      priceAlerts: Array.isArray(serverPrefs.priceAlerts)
+        ? serverPrefs.priceAlerts
+        : [],
+      dismissedNotificationIds: Array.isArray(
+        serverPrefs.dismissedNotificationIds
+      )
+        ? serverPrefs.dismissedNotificationIds
+        : [],
       cardOrder: mergeWithCatalog(
         serverPrefs.cardOrder,
         serverPrefs.hiddenCardIds ?? []
@@ -193,7 +244,9 @@ function buildInitialPreferences(
     watchlistIds: [...DEFAULT_WATCHLIST_IDS],
     commodityIds: [...DEFAULT_COMMODITY_IDS],
     portfolio: [],
+    priceAlerts: [],
     readNotificationIds: [],
+    dismissedNotificationIds: [],
     updatedAt: Date.now(),
   };
 }
@@ -243,6 +296,30 @@ export function TerminalProvider({
   const [lastSyncAt, setLastSyncAt] = useState<number>(
     initialData.snapshot.generatedAt
   );
+  const [radarAssets, setRadarAssets] = useState<readonly UnifiedAsset[]>(() =>
+    Object.values(assetRecord)
+  );
+  const [radarUpdatedAt, setRadarUpdatedAt] = useState<number>(
+    initialData.snapshot.generatedAt
+  );
+  const [radarPaused, setRadarPaused] = useState<boolean>(false);
+  const [radarMarketFilter, setRadarMarketFilter] =
+    useState<MarketFilter>("ALL");
+  const [activeToasts, setActiveToasts] = useState<readonly AlertToast[]>([]);
+
+  const dismissToast = useCallback((id: string) => {
+    setActiveToasts((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const assetRecordRef = useRef<Record<string, UnifiedAsset>>(assetRecord);
+  assetRecordRef.current = assetRecord;
+  const radarPausedRef = useRef<boolean>(radarPaused);
+  radarPausedRef.current = radarPaused;
+
+  const refreshRadarNow = useCallback(() => {
+    setRadarAssets(Object.values(assetRecordRef.current));
+    setRadarUpdatedAt(Date.now());
+  }, []);
 
   const [user, setUser] = useState<PublicUser | null>(initialData.initialUser);
   const [preferences, setPreferences] = useState<UserPreferencesState>(() =>
@@ -316,6 +393,7 @@ export function TerminalProvider({
 
         const validNav =
           parsed.activeNavTab === "dashboard" ||
+          parsed.activeNavTab === "radar" ||
           parsed.activeNavTab === "portfolio"
             ? parsed.activeNavTab
             : prev.activeNavTab;
@@ -384,9 +462,17 @@ export function TerminalProvider({
           portfolio: Array.isArray(parsed.portfolio)
             ? parsed.portfolio
             : prev.portfolio,
+          priceAlerts: Array.isArray(parsed.priceAlerts)
+            ? parsed.priceAlerts
+            : prev.priceAlerts,
           readNotificationIds: Array.isArray(parsed.readNotificationIds)
             ? parsed.readNotificationIds
             : prev.readNotificationIds,
+          dismissedNotificationIds: Array.isArray(
+            parsed.dismissedNotificationIds
+          )
+            ? parsed.dismissedNotificationIds
+            : prev.dismissedNotificationIds,
           updatedAt: Date.now(),
         };
 
@@ -434,6 +520,7 @@ export function TerminalProvider({
       ...preferences.watchlistIds,
       ...preferences.commodityIds,
       ...preferences.portfolio.map((p) => p.assetId),
+      ...preferences.priceAlerts.map((a) => a.assetId),
     ]);
     return Array.from(ids);
   }, [
@@ -441,6 +528,7 @@ export function TerminalProvider({
     preferences.watchlistIds,
     preferences.commodityIds,
     preferences.portfolio,
+    preferences.priceAlerts,
   ]);
 
   const refreshSnapshot = useCallback(async (ids: readonly string[]) => {
@@ -463,6 +551,11 @@ export function TerminalProvider({
           for (const item of data.trendingPool) {
             next[item.id] = item;
           }
+        }
+        assetRecordRef.current = next;
+        if (!radarPausedRef.current) {
+          setRadarAssets(Object.values(next));
+          setRadarUpdatedAt(data.generatedAt);
         }
         return next;
       });
@@ -489,6 +582,16 @@ export function TerminalProvider({
     }, 30_000);
     return () => clearInterval(interval);
   }, [customTrackedIds, refreshSnapshot]);
+
+  // Calm 15s Radar scan cadence decoupled from 320ms WebSocket price ticks
+  useEffect(() => {
+    if (radarPaused) return;
+    const timer = setInterval(() => {
+      setRadarAssets(Object.values(assetRecordRef.current));
+      setRadarUpdatedAt(Date.now());
+    }, 15_000);
+    return () => clearInterval(timer);
+  }, [radarPaused]);
 
   useEffect(() => {
     let ws: WebSocket | null = null;
@@ -626,23 +729,94 @@ export function TerminalProvider({
     return m;
   }, [allAssets]);
 
+  const signalFirstSeenRef = useRef<Map<string, number>>(new Map());
+  const stickySignalsRef = useRef<
+    Map<string, { anomaly: PulseAnomaly; lastConfirmedAt: number }>
+  >(new Map());
+  const stickyLocaleRef = useRef<LocaleCode>(preferences.locale);
+  const prevRegimeRef = useRef<MarketRegimeKind | undefined>(undefined);
+
   const anomalies = useMemo(() => {
+    const STICKY_TTL_MS = 3 * 60 * 1000;
+    const scanNow = radarUpdatedAt || Date.now();
+
+    if (stickyLocaleRef.current !== preferences.locale) {
+      stickySignalsRef.current.clear();
+      stickyLocaleRef.current = preferences.locale;
+    }
+
     const liveDetected = scanMarketAnomalies(
-      allAssets,
-      lastSyncAt,
+      radarAssets,
+      scanNow,
       preferences.locale
     );
-    const merged = new Map<string, PulseAnomaly>();
+
+    const freshByAsset = new Map<string, PulseAnomaly>();
     for (const item of [
       ...liveDetected,
       ...(preferences.locale === "en" ? serverAnomalies : []),
     ]) {
-      if (!merged.has(item.assetId)) {
-        merged.set(item.assetId, item);
+      if (!freshByAsset.has(item.assetId)) {
+        const firstSeen = signalFirstSeenRef.current.get(item.id);
+        const stableDetectedAt = firstSeen ?? item.detectedAt;
+        if (firstSeen === undefined) {
+          signalFirstSeenRef.current.set(item.id, stableDetectedAt);
+        }
+        const stabilized: PulseAnomaly = {
+          ...item,
+          detectedAt: stableDetectedAt,
+        };
+        freshByAsset.set(item.assetId, stabilized);
+        stickySignalsRef.current.set(item.assetId, {
+          anomaly: stabilized,
+          lastConfirmedAt: scanNow,
+        });
       }
     }
-    return Array.from(merged.values()).slice(0, 8);
-  }, [allAssets, serverAnomalies, lastSyncAt, preferences.locale]);
+
+    // Retain recently-confirmed signals for 3 minutes to prevent boundary flicker
+    for (const [assetId, entry] of stickySignalsRef.current.entries()) {
+      if (freshByAsset.has(assetId)) continue;
+      if (scanNow - entry.lastConfirmedAt <= STICKY_TTL_MS) {
+        freshByAsset.set(assetId, entry.anomaly);
+      } else {
+        stickySignalsRef.current.delete(assetId);
+      }
+    }
+
+    const combined = Array.from(freshByAsset.values());
+    combined.sort((a, b) => {
+      const aLive = a.sessionState !== "closed" ? 1 : 0;
+      const bLive = b.sessionState !== "closed" ? 1 : 0;
+      if (aLive !== bLive) return bLive - aLive;
+      if (a.severity !== b.severity) {
+        return a.severity === "high" ? -1 : 1;
+      }
+      // 4-point score deadband prevents cards from swapping places on minor noise
+      if (Math.abs(b.score - a.score) >= 4) {
+        return b.score - a.score;
+      }
+      return a.assetId.localeCompare(b.assetId);
+    });
+
+    return combined.slice(0, 16);
+  }, [radarAssets, serverAnomalies, radarUpdatedAt, preferences.locale]);
+
+  const liveSignalCount = useMemo(
+    () => anomalies.filter((a) => a.sessionState !== "closed").length,
+    [anomalies]
+  );
+
+  const macroRegime = useMemo(() => {
+    const next = computeMarketRegime(
+      radarAssets,
+      cryptoStats,
+      preferences.locale,
+      prevRegimeRef.current
+    );
+    prevRegimeRef.current = next.regime;
+    return next;
+  }, [radarAssets, cryptoStats, preferences.locale]);
 
   const anomalyByAssetId = useMemo(() => {
     const map = new Map<string, PulseAnomaly>();
@@ -662,26 +836,134 @@ export function TerminalProvider({
     return map;
   }, [preferences.portfolio]);
 
+  const activeAlertsByAssetId = useMemo(() => {
+    const map = new Map<string, PriceAlert[]>();
+    for (const alert of preferences.priceAlerts) {
+      if (alert.triggeredAt) continue;
+      const bucket = map.get(alert.assetId) ?? [];
+      bucket.push(alert);
+      map.set(alert.assetId, bucket);
+    }
+    return map;
+  }, [preferences.priceAlerts]);
+
+  // Real-time Price Alert trigger monitor (fires against live WebSocket + SWR prices)
+  useEffect(() => {
+    const pending = preferences.priceAlerts.filter((a) => !a.triggeredAt);
+    if (pending.length === 0) return;
+
+    const triggeredIds = new Map<string, number>();
+    const newToasts: AlertToast[] = [];
+    const isTr = preferences.locale === "tr";
+
+    for (const alert of pending) {
+      const live = assetsById.get(alert.assetId);
+      if (!live || live.price <= 0) continue;
+
+      const currentInAlertCurrency = convertCurrency(
+        live.price,
+        live.currency,
+        alert.currency,
+        fxUsdTry
+      );
+      const hit =
+        alert.condition === "above"
+          ? currentInAlertCurrency >= alert.targetPrice
+          : currentInAlertCurrency <= alert.targetPrice;
+
+      if (hit) {
+        triggeredIds.set(alert.id, currentInAlertCurrency);
+        const targetText = formatAssetPrice(alert.targetPrice, alert.currency);
+        const liveText = formatAssetPrice(
+          currentInAlertCurrency,
+          alert.currency
+        );
+        newToasts.push({
+          id: `toast:${alert.id}:${Date.now()}`,
+          assetId: alert.assetId,
+          symbol: alert.symbol,
+          direction: alert.condition === "above" ? "bullish" : "bearish",
+          title: isTr
+            ? `${alert.symbol} fiyat alarmı tetiklendi`
+            : `${alert.symbol} price alert triggered`,
+          body: isTr
+            ? `${targetText} ${alert.condition === "above" ? "üzerine çıktı" : "altına indi"} (şu an ${liveText}).`
+            : `Crossed ${alert.condition === "above" ? "above" : "below"} ${targetText} (now ${liveText}).`,
+        });
+      }
+    }
+
+    if (triggeredIds.size === 0) return;
+    const now = Date.now();
+
+    commitPreferences((prev) => ({
+      ...prev,
+      priceAlerts: prev.priceAlerts.map((a) => {
+        const hitPrice = triggeredIds.get(a.id);
+        return hitPrice !== undefined
+          ? { ...a, triggeredAt: now, triggeredPrice: hitPrice }
+          : a;
+      }),
+    }));
+
+    if (newToasts.length > 0) {
+      setActiveToasts((prev) => [...newToasts, ...prev].slice(0, 3));
+      for (const toast of newToasts) {
+        setTimeout(() => {
+          setActiveToasts((prev) => prev.filter((item) => item.id !== toast.id));
+        }, 6500);
+      }
+    }
+  }, [
+    assetsById,
+    fxUsdTry,
+    preferences.priceAlerts,
+    preferences.locale,
+    commitPreferences,
+  ]);
+
+  const dismissedSet = useMemo(
+    () => new Set(preferences.dismissedNotificationIds ?? []),
+    [preferences.dismissedNotificationIds]
+  );
+
+  // Personal event-driven Notification Inbox (never duplicates the global Radar table!)
   const notifications = useMemo<readonly AutonomousNotification[]>(() => {
     const list: AutonomousNotification[] = [];
+    const isTr = preferences.locale === "tr";
+    const personalAssetIds = new Set<string>([
+      ...preferences.watchlistIds,
+      ...preferences.portfolio.map((p) => p.assetId),
+    ]);
 
-    for (const a of anomalies) {
+    // 1. Triggered User Price Alerts (highest priority real notifications)
+    for (const alert of preferences.priceAlerts) {
+      if (!alert.triggeredAt) continue;
+      const targetStr = formatAssetPrice(alert.targetPrice, alert.currency);
+      const hitStr = formatAssetPrice(
+        alert.triggeredPrice ?? alert.targetPrice,
+        alert.currency
+      );
       list.push({
-        id: a.id,
-        category: "ANOMALY",
-        title: a.headline,
-        body: a.summary,
-        assetId: a.assetId,
-        symbol: a.symbol,
-        market: a.market,
-        metricBadge: a.metricLabel,
-        direction: a.direction,
-        timestamp: a.detectedAt,
+        id: `price-alert:${alert.id}:${alert.triggeredAt}`,
+        category: "PRICE_ALERT",
+        title: isTr
+          ? `${alert.symbol} ${targetStr} ${alert.condition === "above" ? "üzerine çıktı" : "altına indi"}`
+          : `${alert.symbol} crossed ${alert.condition === "above" ? "above" : "below"} ${targetStr}`,
+        body: isTr
+          ? `Fiyat alarmınız ${hitStr} seviyesinde tetiklendi.`
+          : `Your target price alert triggered at ${hitStr}.`,
+        assetId: alert.assetId,
+        symbol: alert.symbol,
+        market: alert.market,
+        metricBadge: alert.condition === "above" ? `≥ ${targetStr}` : `≤ ${targetStr}`,
+        direction: alert.condition === "above" ? "bullish" : "bearish",
+        timestamp: alert.triggeredAt,
       });
     }
 
-    const isTr = preferences.locale === "tr";
-    const hourBucket = Math.floor(Date.now() / (60 * 60 * 1000));
+    // 2. Significant Portfolio Position Moves
+    const hourBucket = Math.floor(nowClock.getTime() / (60 * 60 * 1000));
     for (const pos of preferences.portfolio) {
       const live = assetsById.get(pos.assetId);
       if (!live) continue;
@@ -714,24 +996,51 @@ export function TerminalProvider({
       }
     }
 
+    // 3. Personal Watchlist / Portfolio High-Conviction Radar Signals ONLY
+    const seenAssets = new Set<string>(
+      list.map((n) => n.assetId).filter((x): x is string => Boolean(x))
+    );
+    for (const a of anomalies) {
+      if (!personalAssetIds.has(a.assetId)) continue;
+      if (seenAssets.has(a.assetId)) continue;
+      if (a.sessionState === "closed") continue;
+      if (a.score < 68) continue;
+      seenAssets.add(a.assetId);
+      list.push({
+        id: a.id,
+        category: "ANOMALY",
+        title: a.headline,
+        body: a.summary,
+        assetId: a.assetId,
+        symbol: a.symbol,
+        market: a.market,
+        metricBadge: a.shortTag || a.metricLabel,
+        direction: a.direction,
+        timestamp: a.detectedAt,
+      });
+    }
+
+    // 4. Genuine Time-Bound Exchange Session Transitions Only (<=30m open/close)
     const localizedSessions = buildExchangeSessionEvents(
       nowClock,
       preferences.locale
     );
-    for (const s of localizedSessions.length > 0
-      ? localizedSessions
-      : sessionEvents) {
+    for (const s of localizedSessions) {
       list.push(s);
     }
 
-    return list;
+    return list
+      .filter((item) => !dismissedSet.has(item.id))
+      .sort((a, b) => b.timestamp - a.timestamp);
   }, [
     anomalies,
+    preferences.priceAlerts,
     preferences.portfolio,
+    preferences.watchlistIds,
     preferences.locale,
     assetsById,
     nowClock,
-    sessionEvents,
+    dismissedSet,
   ]);
 
   const readSet = useMemo(
@@ -951,6 +1260,65 @@ export function TerminalProvider({
     [commitPreferences]
   );
 
+  const addPriceAlert = useCallback(
+    (input: {
+      assetId: string;
+      symbol: string;
+      name: string;
+      market: UnifiedAsset["market"];
+      condition: PriceAlertCondition;
+      targetPrice: number;
+      currency: CurrencyCode;
+    }) => {
+      if (!Number.isFinite(input.targetPrice) || input.targetPrice <= 0) return;
+      const now = Date.now();
+      const nextAlert: PriceAlert = {
+        id: `alert_${now}_${Math.random().toString(36).slice(2, 7)}`,
+        assetId: input.assetId,
+        symbol: input.symbol,
+        name: input.name,
+        market: input.market,
+        condition: input.condition,
+        targetPrice: input.targetPrice,
+        currency: input.currency,
+        createdAt: now,
+      };
+      commitPreferences((prev) => ({
+        ...prev,
+        priceAlerts: [nextAlert, ...(prev.priceAlerts ?? [])].slice(0, 60),
+      }));
+    },
+    [commitPreferences]
+  );
+
+  const removePriceAlert = useCallback(
+    (alertId: string) => {
+      commitPreferences((prev) => ({
+        ...prev,
+        priceAlerts: (prev.priceAlerts ?? []).filter((a) => a.id !== alertId),
+      }));
+    },
+    [commitPreferences]
+  );
+
+  const rearmPriceAlert = useCallback(
+    (alertId: string) => {
+      commitPreferences((prev) => ({
+        ...prev,
+        priceAlerts: (prev.priceAlerts ?? []).map((a) =>
+          a.id === alertId
+            ? {
+                ...a,
+                triggeredAt: undefined,
+                triggeredPrice: undefined,
+              }
+            : a
+        ),
+      }));
+    },
+    [commitPreferences]
+  );
+
   const markNotificationRead = useCallback(
     (id: string) => {
       commitPreferences((prev) => {
@@ -973,6 +1341,47 @@ export function TerminalProvider({
       return { ...prev, readNotificationIds: merged };
     });
   }, [notifications, commitPreferences]);
+
+  const dismissNotification = useCallback(
+    (id: string) => {
+      commitPreferences((prev) => {
+        const nextDismissed = prev.dismissedNotificationIds?.includes(id)
+          ? prev.dismissedNotificationIds
+          : [...(prev.dismissedNotificationIds ?? []), id].slice(-400);
+        const nextRead = prev.readNotificationIds.includes(id)
+          ? prev.readNotificationIds
+          : [...prev.readNotificationIds, id];
+        return {
+          ...prev,
+          readNotificationIds: nextRead,
+          dismissedNotificationIds: nextDismissed,
+        };
+      });
+    },
+    [commitPreferences]
+  );
+
+  const clearAllNotifications = useCallback(() => {
+    const allIds = notifications.map((n) => n.id);
+    if (allIds.length === 0) return;
+    commitPreferences((prev) => ({
+      ...prev,
+      readNotificationIds: Array.from(
+        new Set([...prev.readNotificationIds, ...allIds])
+      ).slice(-300),
+      dismissedNotificationIds: Array.from(
+        new Set([...(prev.dismissedNotificationIds ?? []), ...allIds])
+      ).slice(-400),
+    }));
+  }, [notifications, commitPreferences]);
+
+  const openRadarForMarket = useCallback(
+    (filter: MarketFilter) => {
+      setRadarMarketFilter(filter);
+      commitPreferences((prev) => ({ ...prev, activeNavTab: "radar" }));
+    },
+    [commitPreferences]
+  );
 
   const applyAuthenticatedSession = useCallback(
     (authedUser: PublicUser, prefs: UserPreferencesState) => {
@@ -1005,20 +1414,33 @@ export function TerminalProvider({
       setActiveTab,
       marketFilter: preferences.activeMarketFilter,
       setMarketFilter,
+      radarMarketFilter,
+      setRadarMarketFilter,
+      openRadarForMarket,
       sortOption: preferences.sortOption,
       setSortOption,
       streamHealth,
       assetsById,
       allAssets,
+      radarAssets,
+      radarUpdatedAt,
+      radarPaused,
+      setRadarPaused,
+      refreshRadarNow,
       fxUsdTry,
       cryptoStats,
+      macroRegime,
       anomalies,
+      liveSignalCount,
       anomalyByAssetId,
       notifications,
       unreadCount,
       user,
       preferences,
       portfolioByAssetId,
+      activeAlertsByAssetId,
+      activeToasts,
+      dismissToast,
       nowClock,
       lastSyncAt,
       userDrawerOpen,
@@ -1042,8 +1464,13 @@ export function TerminalProvider({
       toggleCommodityAsset,
       upsertPortfolioPosition,
       removePortfolioPosition,
+      addPriceAlert,
+      removePriceAlert,
+      rearmPriceAlert,
       markNotificationRead,
       markAllNotificationsRead,
+      dismissNotification,
+      clearAllNotifications,
       applyAuthenticatedSession,
       signOut,
     }),
@@ -1052,18 +1479,30 @@ export function TerminalProvider({
       preferences,
       setActiveTab,
       setMarketFilter,
+      radarMarketFilter,
+      openRadarForMarket,
       setSortOption,
       streamHealth,
       assetsById,
       allAssets,
+      radarAssets,
+      radarUpdatedAt,
+      radarPaused,
+      setRadarPaused,
+      refreshRadarNow,
       fxUsdTry,
       cryptoStats,
+      macroRegime,
       anomalies,
+      liveSignalCount,
       anomalyByAssetId,
       notifications,
       unreadCount,
       user,
       portfolioByAssetId,
+      activeAlertsByAssetId,
+      activeToasts,
+      dismissToast,
       nowClock,
       lastSyncAt,
       userDrawerOpen,
@@ -1084,8 +1523,13 @@ export function TerminalProvider({
       toggleCommodityAsset,
       upsertPortfolioPosition,
       removePortfolioPosition,
+      addPriceAlert,
+      removePriceAlert,
+      rearmPriceAlert,
       markNotificationRead,
       markAllNotificationsRead,
+      dismissNotification,
+      clearAllNotifications,
       applyAuthenticatedSession,
       signOut,
     ]

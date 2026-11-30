@@ -66,7 +66,9 @@ export function createDefaultPreferences(): UserPreferencesState {
     watchlistIds: [...DEFAULT_WATCHLIST_IDS],
     commodityIds: [...DEFAULT_COMMODITY_IDS],
     portfolio: [],
+    priceAlerts: [],
     readNotificationIds: [],
+    dismissedNotificationIds: [],
     updatedAt: Date.now(),
   };
 }
@@ -85,7 +87,7 @@ function isValidMarketFilter(v: unknown): v is MarketFilter {
 }
 
 function isValidNavTab(v: unknown): v is ActiveNavTab {
-  return v === "dashboard" || v === "portfolio";
+  return v === "dashboard" || v === "radar" || v === "portfolio";
 }
 
 function isValidSortOption(v: unknown): v is SortOption {
@@ -250,8 +252,14 @@ export async function createUserAccount(params: {
         ? gp.commodityIds
         : basePrefs.commodityIds,
     portfolio: gp?.portfolio ?? basePrefs.portfolio,
+    priceAlerts: Array.isArray(gp?.priceAlerts)
+      ? gp.priceAlerts.slice(0, 60)
+      : basePrefs.priceAlerts,
     readNotificationIds:
       gp?.readNotificationIds ?? basePrefs.readNotificationIds,
+    dismissedNotificationIds: Array.isArray(gp?.dismissedNotificationIds)
+      ? gp.dismissedNotificationIds.slice(-400)
+      : basePrefs.dismissedNotificationIds,
     updatedAt: Date.now(),
   };
 
@@ -340,9 +348,15 @@ export async function updateUserPreferences(
     portfolio: Array.isArray(patch.portfolio)
       ? patch.portfolio.slice(0, 200)
       : current.portfolio,
+    priceAlerts: Array.isArray(patch.priceAlerts)
+      ? patch.priceAlerts.slice(0, 60)
+      : current.priceAlerts ?? [],
     readNotificationIds: Array.isArray(patch.readNotificationIds)
       ? patch.readNotificationIds.slice(-300)
       : current.readNotificationIds,
+    dismissedNotificationIds: Array.isArray(patch.dismissedNotificationIds)
+      ? patch.dismissedNotificationIds.slice(-400)
+      : current.dismissedNotificationIds ?? [],
     updatedAt: Date.now(),
   };
 

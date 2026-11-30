@@ -57,8 +57,8 @@ html.light {
   --border-card-hover: #dfd3c3;
   --shadow-card: 0 1px 2px rgba(28, 27, 25, 0.03);
   --shadow-card-hover: 0 6px 18px rgba(28, 27, 25, 0.055);
-  --bg-pill-active: #ffffff;
-  --border-pill-active: #e4d7cc;
+  --bg-pill-active: #f2ece3;
+  --border-pill-active: #dfd3c3;
   --bg-btn-subtle: #f5f1ea;
   --border-btn-subtle: #e4d7cc;
   --bg-btn-hover: #ede7dd;
