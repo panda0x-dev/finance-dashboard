@@ -1,0 +1,37 @@
+{
+  "name": "finance-dashboard",
+  "version": "2.0.0-beta",
+  "description": "finance dashboard (beta v2) — Multi-market live financial, crypto, equities, indices, FX & commodities terminal with Pulse Radar & TradingView.",
+  "private": false,
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "dev": "next dev --turbopack",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@dnd-kit/core": "^6.3.1",
+    "@dnd-kit/sortable": "^10.0.0",
+    "@dnd-kit/utilities": "^3.2.2",
+    "jose": "^6.0.10",
+    "lightweight-charts": "^4.2.3",
+    "lucide-react": "^0.479.0",
+    "next": "^15.3.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.1.3",
+    "@types/node": "^22.14.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.1",
+    "tailwindcss": "^4.1.3",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.1"
+  }
+}

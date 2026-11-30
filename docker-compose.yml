@@ -1,0 +1,19 @@
+services:
+  finance-dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: finance-dashboard
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - ZEN_JWT_SECRET=${ZEN_JWT_SECRET:-change-this-secret-in-production}
+      - ZEN_DB_PATH=/app/data/zen-store.json
+    volumes:
+      - finance_dashboard_data:/app/data
+
+volumes:
+  finance_dashboard_data:
