@@ -245,7 +245,7 @@ export function RightSidebarContent() {
                   key={commodity.id}
                   type="button"
                   onClick={() => setDetailAssetId(commodity.id)}
-                  className="zen-rail-inner flex flex-col items-center justify-center rounded-xl px-2 py-2 text-center transition-colors duration-150 hover:bg-[var(--bg-btn-hover)]"
+                  className="zen-tile flex flex-col items-center justify-center rounded-xl px-2 py-2 text-center hover:bg-[var(--bg-btn-hover)]"
                 >
                   <AssetLogo
                     assetId={commodity.id}
