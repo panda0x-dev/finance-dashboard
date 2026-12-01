@@ -17,7 +17,16 @@ import {
   winsorizedMean,
 } from "@/lib/pulse-radar/regime";
 import { SwrMemoryCache } from "@/lib/cache/swr-cache";
-import { convertCurrency, formatAssetPrice } from "@/lib/format/currency";
+import {
+  convertCurrency,
+  formatAssetPrice,
+  formatCompactCurrency,
+  formatUnifiedAssetQuote,
+  getAssetUnitLabel,
+  isNativeOnlyQuoteAsset,
+  resolveFxPrefix,
+} from "@/lib/format/currency";
+import { resolveAssetSeed } from "@/lib/catalog/default-assets";
 import { getDeterministicMonogram } from "@/lib/logos/resolver";
 import {
   buildExchangeSessionEvents,
@@ -364,6 +373,98 @@ describe("SWR Cache, Cross-Currency FX & Logo Monogram Fallbacks", () => {
     expect(convertCurrency(3650, "TRY", "USD", 36.5)).toBeCloseTo(100);
     expect(formatAssetPrice(0.0000084, "USD")).toBe("$0.0000084");
     expect(formatAssetPrice(59340.73, "USD")).toBe("$59,340.73");
+    expect(formatCompactCurrency(1_540_000_000_000, "TRY")).toBe("₺1.54T");
+  });
+
+  it("formats every asset class strictly in its own native local currency or quote unit", () => {
+    expect(
+      formatUnifiedAssetQuote({
+        symbol: "ASELS",
+        price: 338.25,
+        currency: "TRY",
+      })
+    ).toBe("₺338.25");
+
+    expect(
+      formatUnifiedAssetQuote({
+        symbol: "AAPL",
+        price: 354,
+        currency: "USD",
+      })
+    ).toBe("$354.00");
+
+    expect(
+      formatUnifiedAssetQuote({
+        symbol: "BTC",
+        price: 60216.92,
+        currency: "USD",
+      })
+    ).toBe("$60,216.92");
+
+    expect(
+      formatUnifiedAssetQuote({
+        symbol: "XU100",
+        price: 11180.78,
+        currency: "TRY",
+        quoteFormat: "points",
+      })
+    ).toBe("11,180.78");
+
+    expect(
+      formatUnifiedAssetQuote({
+        symbol: "US10Y",
+        price: 4.923,
+        currency: "USD",
+        quoteFormat: "percent",
+      })
+    ).toBe("4.92%");
+
+    expect(
+      formatUnifiedAssetQuote({
+        symbol: "USD/TRY",
+        price: 50.8343,
+        currency: "TRY",
+        quoteFormat: "fx",
+        fxPrefix: "₺",
+      })
+    ).toBe("₺50.83");
+
+    expect(
+      formatUnifiedAssetQuote({
+        symbol: "EUR/USD",
+        price: 1.0911,
+        currency: "USD",
+        quoteFormat: "fx",
+        fxPrefix: "$",
+      })
+    ).toBe("$1.0911");
+
+    expect(
+      formatUnifiedAssetQuote({
+        symbol: "USD/JPY",
+        price: 159.872,
+        currency: "USD",
+        quoteFormat: "fx",
+        fxPrefix: "¥",
+      })
+    ).toBe("¥159.87");
+
+    expect(resolveFxPrefix("JPY")).toBe("¥");
+    expect(resolveFxPrefix(undefined, "EURGBP")).toBe("£");
+
+    const customFx = resolveAssetSeed("FX:EURJPY");
+    expect(customFx.quoteFormat).toBe("fx");
+    expect(customFx.fxPrefix).toBe("¥");
+    expect(customFx.symbol).toBe("EUR/JPY");
+
+    expect(isNativeOnlyQuoteAsset({ quoteFormat: "points" })).toBe(true);
+    expect(isNativeOnlyQuoteAsset({ quoteFormat: "fx" })).toBe(true);
+    expect(isNativeOnlyQuoteAsset({ quoteFormat: "percent" })).toBe(true);
+    expect(isNativeOnlyQuoteAsset({})).toBe(false);
+
+    expect(getAssetUnitLabel({ symbol: "ASELS", currency: "TRY" }, "tr")).toBe("₺ TRY");
+    expect(getAssetUnitLabel({ symbol: "SPX", currency: "USD", quoteFormat: "points" }, "tr")).toBe("puan");
+    expect(getAssetUnitLabel({ symbol: "US10Y", currency: "USD", quoteFormat: "percent" }, "en")).toBe("%");
   });
 
   it("produces deterministic non-empty monogram badges for any ticker", () => {

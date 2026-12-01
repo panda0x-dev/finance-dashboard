@@ -24,20 +24,20 @@ import { resolveTradingViewSymbol } from "@/lib/catalog/default-assets";
 import {
   convertCurrency,
   formatAssetPrice,
+  formatAssetValue,
+  formatCompactCurrency,
   formatCompactUsd,
   formatSignedPercent,
   formatUnifiedAssetQuote,
+  getAssetUnitLabel,
+  isNativeOnlyQuoteAsset,
 } from "@/lib/format/currency";
 import { localizeAssetName } from "@/lib/i18n/translations";
 import {
   formatCountdownShort,
   getMarketSessionInfo,
 } from "@/lib/pulse-radar/sessions";
-import type {
-  CurrencyCode,
-  KlineBar,
-  PriceAlertCondition,
-} from "@/types/market";
+import type { KlineBar, PriceAlertCondition } from "@/types/market";
 
 type TimeframeKey = "5m" | "15m" | "1h" | "4h" | "1d" | "1w";
 type ViewMode = TvChartStyle | "tv_embed";
@@ -86,7 +86,6 @@ export function AssetDetailModal() {
   const [alertCondition, setAlertCondition] =
     useState<PriceAlertCondition>("above");
   const [alertPriceStr, setAlertPriceStr] = useState("");
-  const [alertCurrency, setAlertCurrency] = useState<CurrencyCode>("USD");
 
   useEffect(() => {
     setMounted(true);
@@ -196,21 +195,11 @@ export function AssetDetailModal() {
         ? `${t.preMarket}${session.countdownMinutes ? ` · ${t.opensIn} ${formatCountdownShort(session.countdownMinutes, preferences.locale)}` : ""}`
         : `${t.marketClosed}${session.countdownMinutes ? ` · ${t.opensIn} ${formatCountdownShort(session.countdownMinutes, preferences.locale)}` : ""}`;
 
-  // Convert chart bar prices to match user's selected $ / ₺ display currency
-  const priceMultiplier =
-    asset.quoteFormat === "points" || asset.quoteFormat === "fx" || asset.isIndex
-      ? 1
-      : convertCurrency(1, asset.currency, preferences.displayCurrency, fxUsdTry);
+  // Always chart and format in the asset's own native local price & unit
+  const formatQuote = (nativeValue: number) =>
+    formatAssetValue(nativeValue, asset);
 
-  const formatQuote = (convertedValue: number) => {
-    const rawEquivalent =
-      priceMultiplier > 0 ? convertedValue / priceMultiplier : convertedValue;
-    return formatUnifiedAssetQuote(
-      { ...asset, price: rawEquivalent },
-      preferences.displayCurrency,
-      fxUsdTry
-    );
-  };
+  const nativeUnitLabel = getAssetUnitLabel(asset, preferences.locale);
 
   const tvEmbedUrl = `https://s.tradingview.com/widgetembed/?symbol=${encodeURIComponent(tvSymbol)}&interval=${TV_INTERVAL_MAP[timeframe]}&theme=${preferences.theme}&style=1&locale=${preferences.locale}&hide_side_toolbar=0&allow_symbol_change=1&saveimage=0`;
 
@@ -269,18 +258,7 @@ export function AssetDetailModal() {
               type="button"
               onClick={() => {
                 if (!alertOpen) {
-                  const cur: CurrencyCode =
-                    asset.market === "BIST"
-                      ? "TRY"
-                      : preferences.displayCurrency;
-                  setAlertCurrency(cur);
-                  const liveConv = convertCurrency(
-                    asset.price,
-                    asset.currency,
-                    cur,
-                    fxUsdTry
-                  );
-                  const suggested = liveConv * 1.02;
+                  const suggested = asset.price * 1.02;
                   setAlertPriceStr(
                     suggested < 1
                       ? suggested.toPrecision(4)
@@ -384,7 +362,7 @@ export function AssetDetailModal() {
                   market: asset.market,
                   condition: alertCondition,
                   targetPrice: target,
-                  currency: alertCurrency,
+                  currency: asset.currency,
                 });
                 setAlertOpen(false);
               }}
@@ -429,15 +407,9 @@ export function AssetDetailModal() {
                 className="num h-7 w-28 rounded-lg border px-2 text-xs text-[var(--text-primary)] focus:outline-none"
               />
 
-              <button
-                type="button"
-                onClick={() =>
-                  setAlertCurrency((c) => (c === "USD" ? "TRY" : "USD"))
-                }
-                className="zen-btn-subtle num h-7 rounded-lg px-2 text-[11px] font-medium"
-              >
-                {alertCurrency === "USD" ? "$ USD" : "₺ TRY"}
-              </button>
+              <span className="zen-rail-inner num inline-flex h-7 items-center rounded-lg px-2 text-[11px] font-medium text-[var(--text-secondary)]">
+                {nativeUnitLabel}
+              </span>
 
               <button
                 type="submit"
@@ -449,31 +421,38 @@ export function AssetDetailModal() {
 
             {(activeAlertsByAssetId.get(asset.id)?.length ?? 0) > 0 && (
               <div className="flex flex-wrap items-center gap-2">
-                {activeAlertsByAssetId.get(asset.id)!.map((al) => (
-                  <span
-                    key={al.id}
-                    className="num inline-flex items-center gap-1.5 rounded-md bg-[var(--bg-btn-subtle)] px-2 py-0.5 text-[11px] text-[var(--text-primary)]"
-                  >
+                {activeAlertsByAssetId.get(asset.id)!.map((al) => {
+                  const targetLabel =
+                    isNativeOnlyQuoteAsset(asset) ||
+                    al.currency === asset.currency
+                      ? formatAssetValue(al.targetPrice, asset)
+                      : formatAssetPrice(al.targetPrice, al.currency);
+                  return (
                     <span
-                      className={
-                        al.condition === "above"
-                          ? "text-[var(--color-up)]"
-                          : "text-[var(--color-down)]"
-                      }
+                      key={al.id}
+                      className="num inline-flex items-center gap-1.5 rounded-md bg-[var(--bg-btn-subtle)] px-2 py-0.5 text-[11px] text-[var(--text-primary)]"
                     >
-                      {al.condition === "above" ? "≥" : "≤"}
+                      <span
+                        className={
+                          al.condition === "above"
+                            ? "text-[var(--color-up)]"
+                            : "text-[var(--color-down)]"
+                        }
+                      >
+                        {al.condition === "above" ? "≥" : "≤"}
+                      </span>
+                      <span>{targetLabel}</span>
+                      <button
+                        type="button"
+                        onClick={() => removePriceAlert(al.id)}
+                        aria-label="Remove alert"
+                        className="text-[var(--text-muted)] hover:text-[var(--color-down)]"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
                     </span>
-                    <span>{formatAssetPrice(al.targetPrice, al.currency)}</span>
-                    <button
-                      type="button"
-                      onClick={() => removePriceAlert(al.id)}
-                      aria-label="Remove alert"
-                      className="text-[var(--text-muted)] hover:text-[var(--color-down)]"
-                    >
-                      <Trash2 className="h-3 w-3" />
-                    </button>
-                  </span>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -488,11 +467,7 @@ export function AssetDetailModal() {
           <div className="flex flex-wrap items-center gap-4">
             <div className="flex items-baseline gap-2.5">
               <span className="num text-xl font-bold tracking-tight text-[var(--text-primary)] sm:text-2xl">
-                {formatUnifiedAssetQuote(
-                  asset,
-                  preferences.displayCurrency,
-                  fxUsdTry
-                )}
+                {formatUnifiedAssetQuote(asset)}
               </span>
               <span
                 className={`num rounded-md px-1.5 py-0.5 text-xs font-semibold ${
@@ -513,7 +488,15 @@ export function AssetDetailModal() {
                     {t.detailMktCap}
                   </div>
                   <div className="num text-xs font-semibold text-[var(--text-primary)]">
-                    {formatCompactUsd(asset.marketCapUsd)}
+                    {formatCompactCurrency(
+                      convertCurrency(
+                        asset.marketCapUsd,
+                        "USD",
+                        asset.currency,
+                        fxUsdTry
+                      ),
+                      asset.currency
+                    )}
                   </div>
                 </div>
               ) : null}
@@ -523,17 +506,9 @@ export function AssetDetailModal() {
                   {t.detailLow24h} / {t.detailHigh24h}
                 </div>
                 <div className="num text-xs font-semibold text-[var(--text-primary)]">
-                  {formatUnifiedAssetQuote(
-                    { ...asset, price: asset.low24h },
-                    preferences.displayCurrency,
-                    fxUsdTry
-                  )}{" "}
+                  {formatAssetValue(asset.low24h, asset)}{" "}
                   <span className="text-[var(--text-muted)]">—</span>{" "}
-                  {formatUnifiedAssetQuote(
-                    { ...asset, price: asset.high24h },
-                    preferences.displayCurrency,
-                    fxUsdTry
-                  )}
+                  {formatAssetValue(asset.high24h, asset)}
                 </div>
               </div>
 
@@ -723,7 +698,6 @@ export function AssetDetailModal() {
               chartStyle={viewMode}
               dark={preferences.theme === "dark"}
               locale={preferences.locale}
-              priceMultiplier={priceMultiplier}
               formatQuote={formatQuote}
             />
           )}

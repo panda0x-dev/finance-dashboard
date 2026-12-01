@@ -14,7 +14,12 @@ import {
   DEFAULT_GRID_CARD_IDS,
   DEFAULT_WATCHLIST_IDS,
 } from "@/lib/catalog/default-assets";
-import { convertCurrency, formatAssetPrice } from "@/lib/format/currency";
+import {
+  convertCurrency,
+  formatAssetPrice,
+  formatAssetValue,
+  isNativeOnlyQuoteAsset,
+} from "@/lib/format/currency";
 import { TRANSLATIONS, type TranslationDict } from "@/lib/i18n/translations";
 import { scanMarketAnomalies } from "@/lib/pulse-radar/engine";
 import {
@@ -860,24 +865,24 @@ export function TerminalProvider({
       const live = assetsById.get(alert.assetId);
       if (!live || live.price <= 0) continue;
 
-      const currentInAlertCurrency = convertCurrency(
-        live.price,
-        live.currency,
-        alert.currency,
-        fxUsdTry
-      );
+      const useNativeUnit =
+        isNativeOnlyQuoteAsset(live) || alert.currency === live.currency;
+      const comparablePrice = useNativeUnit
+        ? live.price
+        : convertCurrency(live.price, live.currency, alert.currency, fxUsdTry);
       const hit =
         alert.condition === "above"
-          ? currentInAlertCurrency >= alert.targetPrice
-          : currentInAlertCurrency <= alert.targetPrice;
+          ? comparablePrice >= alert.targetPrice
+          : comparablePrice <= alert.targetPrice;
 
       if (hit) {
-        triggeredIds.set(alert.id, currentInAlertCurrency);
-        const targetText = formatAssetPrice(alert.targetPrice, alert.currency);
-        const liveText = formatAssetPrice(
-          currentInAlertCurrency,
-          alert.currency
-        );
+        triggeredIds.set(alert.id, comparablePrice);
+        const targetText = useNativeUnit
+          ? formatAssetValue(alert.targetPrice, live)
+          : formatAssetPrice(alert.targetPrice, alert.currency);
+        const liveText = useNativeUnit
+          ? formatAssetValue(comparablePrice, live)
+          : formatAssetPrice(comparablePrice, alert.currency);
         newToasts.push({
           id: `toast:${alert.id}:${Date.now()}`,
           assetId: alert.assetId,
@@ -939,11 +944,21 @@ export function TerminalProvider({
     // 1. Triggered User Price Alerts (highest priority real notifications)
     for (const alert of preferences.priceAlerts) {
       if (!alert.triggeredAt) continue;
-      const targetStr = formatAssetPrice(alert.targetPrice, alert.currency);
-      const hitStr = formatAssetPrice(
-        alert.triggeredPrice ?? alert.targetPrice,
-        alert.currency
-      );
+      const live = assetsById.get(alert.assetId);
+      const useNativeUnit =
+        Boolean(live) &&
+        (isNativeOnlyQuoteAsset(live!) || alert.currency === live!.currency);
+      const targetStr =
+        useNativeUnit && live
+          ? formatAssetValue(alert.targetPrice, live)
+          : formatAssetPrice(alert.targetPrice, alert.currency);
+      const hitStr =
+        useNativeUnit && live
+          ? formatAssetValue(alert.triggeredPrice ?? alert.targetPrice, live)
+          : formatAssetPrice(
+              alert.triggeredPrice ?? alert.targetPrice,
+              alert.currency
+            );
       list.push({
         id: `price-alert:${alert.id}:${alert.triggeredAt}`,
         category: "PRICE_ALERT",

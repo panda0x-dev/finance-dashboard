@@ -55,7 +55,6 @@ export function BoardToolbar() {
     setSortOption,
     preferences,
     nowClock,
-    setDisplayCurrency,
     setGridColumns,
     setSearchModalOpen,
   } = useTerminal();
@@ -141,37 +140,10 @@ export function BoardToolbar() {
           })}
         </div>
 
-        {/* Right: Currency + Sort Icon + Compact Grid Popover + Add */}
+        {/* Right: Sort Icon + Compact Grid Popover + Add */}
         <div className="flex shrink-0 items-center justify-between gap-1.5 sm:justify-end">
 
         <div className="flex items-center gap-1">
-          {/* Currency Switch ($ / ₺) */}
-          <div
-            role="radiogroup"
-            aria-label="Display currency"
-            className="flex h-8 items-center gap-0.5 rounded-lg p-0.5"
-          >
-            {(["USD", "TRY"] as const).map((cur) => {
-              const selected = preferences.displayCurrency === cur;
-              return (
-                <button
-                  key={cur}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  onClick={() => setDisplayCurrency(cur)}
-                  className={`num inline-flex h-full w-7 items-center justify-center rounded-md text-xs font-semibold transition-colors duration-150 ${
-                    selected
-                      ? "zen-pill-active shadow-xs"
-                      : "text-[var(--text-secondary)] hover:bg-[var(--bg-btn-hover)] hover:text-[var(--text-primary)]"
-                  }`}
-                >
-                  {cur === "USD" ? "$" : "₺"}
-                </button>
-              );
-            })}
-          </div>
-
           {/* Icon-Only Sort Popover */}
           <div ref={sortRef} className="relative">
             <button

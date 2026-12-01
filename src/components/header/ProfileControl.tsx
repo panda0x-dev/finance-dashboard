@@ -440,14 +440,21 @@ export function ProfileControl() {
                           </div>
                         </div>
 
-                        {/* Currency */}
+                        {/* Portfolio Valuation Currency */}
                         <div className="flex items-center justify-between gap-3 py-2.5">
-                          <span className="text-xs font-medium text-[var(--text-primary)]">
-                            {t.settingsCurrency}
-                          </span>
+                          <div>
+                            <div className="text-xs font-medium text-[var(--text-primary)]">
+                              {t.settingsCurrency}
+                            </div>
+                            <div className="text-[10.5px] text-[var(--text-secondary)]">
+                              {isTr
+                                ? "Yalnızca portföy toplamı · piyasalar yerel kurda"
+                                : "Portfolio totals only · markets use native prices"}
+                            </div>
+                          </div>
                           <div
                             style={{ background: "var(--bg-page)" }}
-                            className="grid grid-cols-2 gap-0.5 rounded-lg p-0.5"
+                            className="grid shrink-0 grid-cols-2 gap-0.5 rounded-lg p-0.5"
                           >
                             {(["USD", "TRY"] as const).map((cur) => (
                               <button

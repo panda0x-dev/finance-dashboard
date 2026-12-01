@@ -7,7 +7,6 @@ import { BarChart2, Briefcase, GripHorizontal, X } from "lucide-react";
 import { AssetLogo } from "@/components/visual/AssetLogo";
 import { SmoothSparkline } from "@/components/visual/SmoothSparkline";
 import {
-  convertCurrency,
   formatMoney,
   formatSignedPercent,
   formatUnifiedAssetQuote,
@@ -15,7 +14,6 @@ import {
 import { localizeAssetName } from "@/lib/i18n/translations";
 import { getMarketSessionInfo } from "@/lib/pulse-radar/sessions";
 import type {
-  CurrencyCode,
   LocaleCode,
   PortfolioPosition,
   PulseAnomaly,
@@ -25,8 +23,6 @@ import type {
 interface SortableAssetCardProps {
   readonly asset: UnifiedAsset;
   readonly locale: LocaleCode;
-  readonly displayCurrency: CurrencyCode;
-  readonly fxUsdTry: number;
   readonly nowClock: Date;
   readonly showSparkline: boolean;
   readonly closedLabel: string;
@@ -49,8 +45,6 @@ interface SortableAssetCardProps {
 export const SortableAssetCard = React.memo(function SortableAssetCard({
   asset,
   locale,
-  displayCurrency,
-  fxUsdTry,
   nowClock,
   showSparkline,
   closedLabel,
@@ -98,13 +92,7 @@ export const SortableAssetCard = React.memo(function SortableAssetCard({
   const closed = session.state === "closed";
 
   const positive = asset.change24h >= 0;
-  const convertedPrice = convertCurrency(
-    asset.price,
-    asset.currency,
-    displayCurrency,
-    fxUsdTry
-  );
-  const holdingValue = holding ? holding.quantity * convertedPrice : 0;
+  const holdingValue = holding ? holding.quantity * asset.price : 0;
   const displayName = localizeAssetName(asset.name, locale);
 
   return (
@@ -187,7 +175,7 @@ export const SortableAssetCard = React.memo(function SortableAssetCard({
         {holding && (
           <div className="flex shrink-0 items-center gap-1.5">
             <span
-              title={`${holding.quantity} ${asset.symbol} (${formatMoney(holdingValue, displayCurrency)})`}
+              title={`${holding.quantity} ${asset.symbol} (${formatMoney(holdingValue, asset.currency)})`}
               className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-black/15 text-[var(--text-secondary)]"
             >
               <Briefcase className="h-3 w-3" />
@@ -207,7 +195,7 @@ export const SortableAssetCard = React.memo(function SortableAssetCard({
                 : ""
           }`}
         >
-          {formatUnifiedAssetQuote(asset, displayCurrency, fxUsdTry)}
+          {formatUnifiedAssetQuote(asset)}
         </span>
 
         <span

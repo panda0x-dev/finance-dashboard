@@ -26,8 +26,15 @@ interface TradingViewChartPanelProps {
   readonly chartStyle: TvChartStyle;
   readonly dark: boolean;
   readonly locale: "en" | "tr";
-  readonly priceMultiplier: number;
   readonly formatQuote: (val: number) => string;
+}
+
+function resolveChartMinMove(bars: readonly KlineBar[]): number {
+  const ref = bars.length > 0 ? Math.abs(bars[bars.length - 1]!.close) : 100;
+  if (ref > 0 && ref < 0.0001) return 0.0000001;
+  if (ref > 0 && ref < 0.01) return 0.00001;
+  if (ref > 0 && ref < 10) return 0.0001;
+  return 0.01;
 }
 
 export function TradingViewChartPanel({
@@ -36,7 +43,6 @@ export function TradingViewChartPanel({
   chartStyle,
   dark,
   locale,
-  priceMultiplier,
   formatQuote,
 }: TradingViewChartPanelProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -45,6 +51,10 @@ export function TradingViewChartPanel({
     ISeriesApi<"Candlestick"> | ISeriesApi<"Area"> | null
   >(null);
   const volumeSeriesRef = useRef<ISeriesApi<"Histogram"> | null>(null);
+  const barsRef = useRef<readonly KlineBar[]>(bars);
+  barsRef.current = bars;
+  const formatQuoteRef = useRef<(val: number) => string>(formatQuote);
+  formatQuoteRef.current = formatQuote;
 
   const [hovered, setHovered] = useState<HoveredCandle | null>(null);
 
@@ -73,6 +83,7 @@ export function TradingViewChartPanel({
         },
         localization: {
           locale: locale === "tr" ? "tr-TR" : "en-US",
+          priceFormatter: (price: number) => formatQuoteRef.current(price),
         },
         grid: {
           vertLines: {
@@ -107,6 +118,14 @@ export function TradingViewChartPanel({
 
       chartRef.current = chart;
 
+      const initialBars = barsRef.current;
+      const minMove = resolveChartMinMove(initialBars);
+      const customPriceFormat = {
+        type: "custom" as const,
+        minMove,
+        formatter: (price: number) => formatQuoteRef.current(price),
+      };
+
       const mainSeries =
         chartStyle === "candles"
           ? chart.addCandlestickSeries({
@@ -116,6 +135,7 @@ export function TradingViewChartPanel({
               borderDownColor: dark ? "#EF4444" : "#DC2626",
               wickUpColor: dark ? "#22C55E" : "#16A34A",
               wickDownColor: dark ? "#EF4444" : "#DC2626",
+              priceFormat: customPriceFormat,
             })
           : chart.addAreaSeries({
               lineColor: "#6366F1",
@@ -124,6 +144,7 @@ export function TradingViewChartPanel({
                 : "rgba(99, 102, 241, 0.22)",
               bottomColor: "rgba(99, 102, 241, 0.01)",
               lineWidth: 2,
+              priceFormat: customPriceFormat,
             });
 
       mainSeriesRef.current = mainSeries;
@@ -138,23 +159,23 @@ export function TradingViewChartPanel({
       volumeSeriesRef.current = volSeries;
 
       // Seed initial data immediately upon creation
-      if (bars.length > 0) {
-        const sorted = [...bars].sort((a, b) => a.time - b.time);
+      if (initialBars.length > 0) {
+        const sorted = [...initialBars].sort((a, b) => a.time - b.time);
         if (chartStyle === "candles") {
           (mainSeries as ISeriesApi<"Candlestick">).setData(
             sorted.map((b) => ({
               time: b.time as UTCTimestamp,
-              open: b.open * priceMultiplier,
-              high: b.high * priceMultiplier,
-              low: b.low * priceMultiplier,
-              close: b.close * priceMultiplier,
+              open: b.open,
+              high: b.high,
+              low: b.low,
+              close: b.close,
             }))
           );
         } else {
           (mainSeries as ISeriesApi<"Area">).setData(
             sorted.map((b) => ({
               time: b.time as UTCTimestamp,
-              value: b.close * priceMultiplier,
+              value: b.close,
             }))
           );
         }
@@ -181,16 +202,16 @@ export function TradingViewChartPanel({
           setHovered(null);
           return;
         }
-        const rawBar = bars.find((b) => b.time === param.time);
+        const rawBar = barsRef.current.find((b) => b.time === param.time);
         if (!rawBar) {
           setHovered(null);
           return;
         }
         setHovered({
-          open: rawBar.open * priceMultiplier,
-          high: rawBar.high * priceMultiplier,
-          low: rawBar.low * priceMultiplier,
-          close: rawBar.close * priceMultiplier,
+          open: rawBar.open,
+          high: rawBar.high,
+          low: rawBar.low,
+          close: rawBar.close,
           volume: rawBar.volume,
           timeLabel: new Date(rawBar.time * 1000).toLocaleString(
             locale === "tr" ? "tr-TR" : "en-US",
@@ -229,28 +250,36 @@ export function TradingViewChartPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chartStyle, dark, locale]);
 
-  // Update series seamlessly whenever bars or currency multiplier change
+  // Update series seamlessly whenever bars change
   useEffect(() => {
     const main = mainSeriesRef.current;
     const vol = volumeSeriesRef.current;
     if (!main || !vol || bars.length === 0) return;
+
+    main.applyOptions({
+      priceFormat: {
+        type: "custom",
+        minMove: resolveChartMinMove(bars),
+        formatter: (price: number) => formatQuoteRef.current(price),
+      },
+    });
 
     const sorted = [...bars].sort((a, b) => a.time - b.time);
     if (chartStyle === "candles") {
       (main as ISeriesApi<"Candlestick">).setData(
         sorted.map((b) => ({
           time: b.time as UTCTimestamp,
-          open: b.open * priceMultiplier,
-          high: b.high * priceMultiplier,
-          low: b.low * priceMultiplier,
-          close: b.close * priceMultiplier,
+          open: b.open,
+          high: b.high,
+          low: b.low,
+          close: b.close,
         }))
       );
     } else {
       (main as ISeriesApi<"Area">).setData(
         sorted.map((b) => ({
           time: b.time as UTCTimestamp,
-          value: b.close * priceMultiplier,
+          value: b.close,
         }))
       );
     }
@@ -271,17 +300,17 @@ export function TradingViewChartPanel({
     );
 
     chartRef.current?.timeScale().fitContent();
-  }, [bars, chartStyle, priceMultiplier, dark]);
+  }, [bars, chartStyle, dark]);
 
   const latestBar = bars.length > 0 ? bars[bars.length - 1] : null;
   const activeOhlc: HoveredCandle | null =
     hovered ??
     (latestBar
       ? {
-          open: latestBar.open * priceMultiplier,
-          high: latestBar.high * priceMultiplier,
-          low: latestBar.low * priceMultiplier,
-          close: latestBar.close * priceMultiplier,
+          open: latestBar.open,
+          high: latestBar.high,
+          low: latestBar.low,
+          close: latestBar.close,
           volume: latestBar.volume,
           timeLabel: "",
         }

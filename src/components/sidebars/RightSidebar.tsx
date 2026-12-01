@@ -30,7 +30,6 @@ export function RightSidebarContent() {
     allAssets,
     assetsById,
     anomalyByAssetId,
-    fxUsdTry,
     marketFilter,
     preferences,
     setDetailAssetId,
@@ -40,7 +39,6 @@ export function RightSidebarContent() {
   const [mode, setMode] = useState<TrendingSortMode>("momentum");
   const [editingCommodities, setEditingCommodities] = useState(false);
 
-  const displayCurrency = preferences.displayCurrency;
   const {
     trending: showTrending,
     commodities: showCommodities,
@@ -165,11 +163,7 @@ export function RightSidebarContent() {
                     )}
                     <div className="num text-right">
                       <div className="text-xs font-semibold text-[var(--text-primary)]">
-                        {formatUnifiedAssetQuote(
-                          asset,
-                          displayCurrency,
-                          fxUsdTry
-                        )}
+                        {formatUnifiedAssetQuote(asset)}
                       </div>
                       <div
                         className={`text-[11px] font-medium ${
@@ -263,11 +257,7 @@ export function RightSidebarContent() {
                     {localizeAssetName(commodity.name, preferences.locale)}
                   </span>
                   <span className="num mt-0.5 text-xs font-bold leading-tight text-[var(--text-primary)]">
-                    {formatUnifiedAssetQuote(
-                      commodity,
-                      displayCurrency,
-                      fxUsdTry
-                    )}
+                    {formatUnifiedAssetQuote(commodity)}
                   </span>
                   <span
                     className={`num mt-0.5 text-[10.5px] font-medium leading-tight ${

@@ -1,3 +1,4 @@
+import { resolveFxPrefix } from "@/lib/format/currency";
 import type {
   CurrencyCode,
   MarketType,
@@ -268,27 +269,37 @@ export function resolveAssetSeed(assetId: string): CatalogAssetSeed {
 
   if (rawMarket === "FX") {
     const cleanFx = ticker.replace(/=X$/, "");
+    const formattedSymbol =
+      cleanFx.length === 6 && !cleanFx.includes("/")
+        ? `${cleanFx.slice(0, 3)}/${cleanFx.slice(3)}`
+        : cleanFx;
     return {
       id: `FX:${cleanFx}`,
-      symbol: cleanFx,
+      symbol: formattedSymbol,
       providerSymbol: ticker.endsWith("=X") ? ticker : `${ticker}=X`,
       tvSymbol: `FX_IDC:${cleanFx.replace(/\//g, "")}`,
-      name: cleanFx,
+      name: formattedSymbol,
       market: "FX",
-      currency: ticker.includes("TRY") ? "TRY" : "USD",
+      currency: cleanFx.endsWith("TRY") ? "TRY" : "USD",
       quoteFormat: "fx",
+      fxPrefix: resolveFxPrefix(undefined, cleanFx),
     };
   }
 
   if (rawMarket === "INDICES") {
+    const isBistIndex =
+      ticker.endsWith(".IS") ||
+      ticker.startsWith("XU") ||
+      ticker.startsWith("XB") ||
+      ticker.startsWith("XH");
     return {
       id: `INDICES:${ticker}`,
-      symbol: ticker,
+      symbol: ticker.replace(/\.IS$/, ""),
       providerSymbol: ticker,
-      tvSymbol: ticker,
-      name: ticker,
+      tvSymbol: isBistIndex ? `BIST:${ticker.replace(/\.IS$/, "")}` : ticker,
+      name: ticker.replace(/\.IS$/, ""),
       market: "INDICES",
-      currency: "USD",
+      currency: isBistIndex ? "TRY" : "USD",
       isIndex: true,
       quoteFormat: "points",
     };

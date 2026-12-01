@@ -21,10 +21,13 @@ import type { CatalogAssetSeed } from "@/lib/catalog/default-assets";
 import {
   convertCurrency,
   formatAssetPrice,
+  formatAssetValue,
   formatUnifiedAssetQuote,
+  getAssetUnitLabel,
+  isNativeOnlyQuoteAsset,
 } from "@/lib/format/currency";
 import { formatTimeAgo, localizeAssetName } from "@/lib/i18n/translations";
-import type { CurrencyCode, PriceAlertCondition } from "@/types/market";
+import type { PriceAlertCondition } from "@/types/market";
 
 type PopoverTab = "inbox" | "alerts";
 
@@ -57,7 +60,6 @@ export function NotificationPopover() {
   );
   const [condition, setCondition] = useState<PriceAlertCondition>("above");
   const [targetPriceStr, setTargetPriceStr] = useState("");
-  const [alertCurrency, setAlertCurrency] = useState<CurrencyCode>("USD");
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -112,18 +114,9 @@ export function NotificationPopover() {
   const handleSelectSeed = (seed: CatalogAssetSeed) => {
     setSelectedSeed(seed);
     const live = assetsById.get(seed.id);
-    const defaultCur: CurrencyCode =
-      seed.market === "BIST" ? "TRY" : preferences.displayCurrency;
-    setAlertCurrency(defaultCur);
     if (live && live.price > 0) {
-      const converted = convertCurrency(
-        live.price,
-        live.currency,
-        defaultCur,
-        fxUsdTry
-      );
-      // Suggest a realistic +2% default target above current price
-      const suggested = converted * 1.02;
+      // Suggest a realistic +2% default target above current native price
+      const suggested = live.price * 1.02;
       setTargetPriceStr(
         suggested < 1 ? suggested.toPrecision(4) : suggested.toFixed(2)
       );
@@ -139,6 +132,7 @@ export function NotificationPopover() {
     const target = Number(targetPriceStr);
     if (!Number.isFinite(target) || target <= 0) return;
 
+    const live = assetsById.get(selectedSeed.id);
     addPriceAlert({
       assetId: selectedSeed.id,
       symbol: selectedSeed.symbol,
@@ -146,7 +140,7 @@ export function NotificationPopover() {
       market: selectedSeed.market,
       condition,
       targetPrice: target,
-      currency: alertCurrency,
+      currency: live?.currency ?? selectedSeed.currency,
     });
     setSelectedSeed(null);
     setQuery("");
@@ -447,11 +441,7 @@ export function NotificationPopover() {
                               </div>
                               {live && (
                                 <span className="num shrink-0 text-[11px] text-[var(--text-secondary)]">
-                                  {formatUnifiedAssetQuote(
-                                    live,
-                                    preferences.displayCurrency,
-                                    fxUsdTry
-                                  )}
+                                  {formatUnifiedAssetQuote(live)}
                                 </span>
                               )}
                             </button>
@@ -529,17 +519,12 @@ export function NotificationPopover() {
                           className="num h-8 min-w-0 flex-1 rounded-lg border px-2.5 text-xs text-[var(--text-primary)] focus:outline-none"
                         />
 
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setAlertCurrency((c) =>
-                              c === "USD" ? "TRY" : "USD"
-                            )
-                          }
-                          className="zen-btn-subtle num h-8 shrink-0 rounded-lg px-2 text-[11px] font-medium"
-                        >
-                          {alertCurrency === "USD" ? "$" : "₺"}
-                        </button>
+                        <span className="zen-rail-inner num inline-flex h-8 shrink-0 items-center rounded-lg px-2 text-[11px] font-medium text-[var(--text-secondary)]">
+                          {getAssetUnitLabel(
+                            assetsById.get(selectedSeed.id) ?? selectedSeed,
+                            preferences.locale
+                          )}
+                        </span>
                       </div>
 
                       <button
@@ -565,6 +550,27 @@ export function NotificationPopover() {
                   {alerts.map((alert) => {
                     const live = assetsById.get(alert.assetId);
                     const triggered = Boolean(alert.triggeredAt);
+                    const useNativeUnit =
+                      Boolean(live) &&
+                      (isNativeOnlyQuoteAsset(live!) ||
+                        alert.currency === live!.currency);
+                    const targetLabel =
+                      useNativeUnit && live
+                        ? formatAssetValue(alert.targetPrice, live)
+                        : formatAssetPrice(alert.targetPrice, alert.currency);
+                    const liveLabel = live
+                      ? useNativeUnit
+                        ? formatUnifiedAssetQuote(live)
+                        : formatAssetPrice(
+                            convertCurrency(
+                              live.price,
+                              live.currency,
+                              alert.currency,
+                              fxUsdTry
+                            ),
+                            alert.currency
+                          )
+                      : null;
                     return (
                       <div
                         key={alert.id}
@@ -595,10 +601,7 @@ export function NotificationPopover() {
                                 }`}
                               >
                                 {alert.condition === "above" ? "≥" : "≤"}{" "}
-                                {formatAssetPrice(
-                                  alert.targetPrice,
-                                  alert.currency
-                                )}
+                                {targetLabel}
                               </span>
                             </div>
                             <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
@@ -611,19 +614,8 @@ export function NotificationPopover() {
                               >
                                 {triggered ? t.notifTriggered : t.notifActive}
                               </span>
-                              {live && (
-                                <span className="num">
-                                  ·{" "}
-                                  {formatAssetPrice(
-                                    convertCurrency(
-                                      live.price,
-                                      live.currency,
-                                      alert.currency,
-                                      fxUsdTry
-                                    ),
-                                    alert.currency
-                                  )}
-                                </span>
+                              {liveLabel && (
+                                <span className="num">· {liveLabel}</span>
                               )}
                             </div>
                           </div>

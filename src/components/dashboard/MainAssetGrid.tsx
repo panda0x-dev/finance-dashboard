@@ -122,8 +122,6 @@ export function MainAssetGrid() {
                 key={asset.id}
                 asset={asset}
                 locale={preferences.locale}
-                displayCurrency={preferences.displayCurrency}
-                fxUsdTry={fxUsdTry}
                 nowClock={nowClock}
                 showSparkline={preferences.showSparklines}
                 closedLabel={t.marketClosed}

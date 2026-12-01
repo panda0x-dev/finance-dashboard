@@ -11,12 +11,14 @@ import {
   formatAssetPrice,
   formatMoney,
   formatSignedPercent,
+  formatUnifiedAssetQuote,
 } from "@/lib/format/currency";
 import { localizeAssetName } from "@/lib/i18n/translations";
 import type {
   CurrencyCode,
   MarketType,
   PortfolioPosition,
+  UnifiedAsset,
 } from "@/types/market";
 
 const MARKET_COLORS: Record<
@@ -44,6 +46,7 @@ const ALL_MARKETS: readonly MarketType[] = [
 
 interface EnrichedPosition {
   readonly position: PortfolioPosition;
+  readonly liveAsset?: UnifiedAsset;
   readonly livePriceDisplay: number;
   readonly avgCostDisplay: number;
   readonly marketValueDisplay: number;
@@ -135,6 +138,7 @@ export function PortfolioView() {
 
       return {
         position: pos,
+        liveAsset: live,
         livePriceDisplay,
         avgCostDisplay,
         marketValueDisplay,
@@ -215,16 +219,11 @@ export function PortfolioView() {
   const handleSelectSeed = (seed: CatalogAssetSeed) => {
     setSelectedSeed(seed);
     const live = assetsById.get(seed.id);
-    const defaultCur: CurrencyCode = seed.market === "BIST" ? "TRY" : "USD";
+    const defaultCur: CurrencyCode =
+      live?.currency ?? (seed.market === "BIST" ? "TRY" : seed.currency);
     setBuyCurrency(defaultCur);
     if (live) {
-      const converted = convertCurrency(
-        live.price,
-        live.currency,
-        defaultCur,
-        fxUsdTry
-      );
-      setAvgPriceStr(converted.toFixed(converted < 1 ? 4 : 2));
+      setAvgPriceStr(live.price.toFixed(live.price < 1 ? 4 : 2));
     } else {
       setAvgPriceStr("");
     }
@@ -580,14 +579,13 @@ export function PortfolioView() {
                       </td>
 
                       <td className="num px-3 py-3 text-right text-[var(--text-secondary)]">
-                        {formatAssetPrice(row.avgCostDisplay, displayCurrency)}
+                        {formatAssetPrice(pos.avgBuyPrice, pos.buyCurrency)}
                       </td>
 
                       <td className="num px-3 py-3 text-right font-medium text-[var(--text-primary)]">
-                        {formatAssetPrice(
-                          row.livePriceDisplay,
-                          displayCurrency
-                        )}
+                        {row.liveAsset
+                          ? formatUnifiedAssetQuote(row.liveAsset)
+                          : formatAssetPrice(pos.avgBuyPrice, pos.buyCurrency)}
                       </td>
 
                       <td className="num px-3 py-3 text-right font-semibold text-[var(--text-primary)]">

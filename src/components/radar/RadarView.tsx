@@ -96,11 +96,9 @@ export function RadarView() {
     anomalyByAssetId,
     macroRegime,
     cryptoStats,
-    fxUsdTry,
     nowClock,
     preferences,
     portfolioByAssetId,
-    setDisplayCurrency,
     setDetailAssetId,
     toggleWatchlistAsset,
   } = useTerminal();
@@ -112,7 +110,6 @@ export function RadarView() {
   >(null);
 
   const isTr = preferences.locale === "tr";
-  const displayCurrency = preferences.displayCurrency;
   const watchlistSet = useMemo(
     () => new Set(preferences.watchlistIds),
     [preferences.watchlistIds]
@@ -341,32 +338,6 @@ export function RadarView() {
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
                 </button>
-
-                <div
-                  role="radiogroup"
-                  aria-label="Radar display currency"
-                  className="ml-1 flex h-8 items-center gap-0.5 rounded-lg p-0.5"
-                >
-                  {(["USD", "TRY"] as const).map((cur) => {
-                    const active = displayCurrency === cur;
-                    return (
-                      <button
-                        key={cur}
-                        type="button"
-                        role="radio"
-                        aria-checked={active}
-                        onClick={() => setDisplayCurrency(cur)}
-                        className={`num h-full rounded-md px-2.5 text-[13px] font-medium transition-colors duration-150 ${
-                          active
-                            ? "zen-pill-active"
-                            : "text-[var(--text-secondary)] hover:bg-[var(--bg-btn-hover)] hover:text-[var(--text-primary)]"
-                        }`}
-                      >
-                        {cur === "USD" ? "$ USD" : "₺ TRY"}
-                      </button>
-                    );
-                  })}
-                </div>
               </div>
 
               {/* 4 Clean Borderless Macro Numbers */}
@@ -571,8 +542,6 @@ export function RadarView() {
                 signal={signal}
                 asset={radarAssetsById.get(signal.assetId)}
                 inWatchlist={watchlistSet.has(signal.assetId)}
-                displayCurrency={displayCurrency}
-                fxUsdTry={fxUsdTry}
                 locale={preferences.locale}
                 marketLabel={t.marketTabs[signal.market]}
                 onInspect={() => setDetailAssetId(signal.assetId)}
@@ -595,8 +564,6 @@ export function RadarView() {
                     signal={signal}
                     asset={radarAssetsById.get(signal.assetId)}
                     inWatchlist={watchlistSet.has(signal.assetId)}
-                    displayCurrency={displayCurrency}
-                    fxUsdTry={fxUsdTry}
                     locale={preferences.locale}
                     marketLabel={t.marketTabs[signal.market]}
                     onInspect={() => setDetailAssetId(signal.assetId)}
@@ -681,11 +648,7 @@ export function RadarView() {
 
                     <div className="relative z-10 mt-6 flex items-baseline justify-between gap-2">
                       <span className="num text-xl font-semibold text-[var(--text-primary)]">
-                        {formatUnifiedAssetQuote(
-                          asset,
-                          displayCurrency,
-                          fxUsdTry
-                        )}
+                        {formatUnifiedAssetQuote(asset)}
                       </span>
                       <span
                         className={`num text-sm font-medium ${
@@ -713,8 +676,6 @@ interface ZenSignalItemProps {
   readonly signal: PulseAnomaly;
   readonly asset?: UnifiedAsset;
   readonly inWatchlist: boolean;
-  readonly displayCurrency: "USD" | "TRY";
-  readonly fxUsdTry: number;
   readonly locale: "en" | "tr";
   readonly marketLabel: string;
   readonly onInspect: () => void;
@@ -725,8 +686,6 @@ const ZenFocusSignalCard = React.memo(function ZenFocusSignalCard({
   signal,
   asset,
   inWatchlist,
-  displayCurrency,
-  fxUsdTry,
   locale,
   marketLabel,
   onInspect,
@@ -832,7 +791,7 @@ const ZenFocusSignalCard = React.memo(function ZenFocusSignalCard({
         {asset && (
           <div className="flex items-baseline justify-between gap-2">
             <span className="num text-xl font-semibold tracking-tight text-[var(--text-primary)]">
-              {formatUnifiedAssetQuote(asset, displayCurrency, fxUsdTry)}
+              {formatUnifiedAssetQuote(asset)}
             </span>
             <span
               className={`num text-sm font-medium ${
@@ -884,8 +843,6 @@ const ZenSignalRow = React.memo(function ZenSignalRow({
   signal,
   asset,
   inWatchlist,
-  displayCurrency,
-  fxUsdTry,
   locale,
   marketLabel,
   onInspect,
@@ -986,7 +943,7 @@ const ZenSignalRow = React.memo(function ZenSignalRow({
         {asset && (
           <div className="num min-w-[84px] text-right">
             <div className="text-sm font-semibold text-[var(--text-primary)]">
-              {formatUnifiedAssetQuote(asset, displayCurrency, fxUsdTry)}
+              {formatUnifiedAssetQuote(asset)}
             </div>
             <div
               className={`text-[12px] font-medium ${

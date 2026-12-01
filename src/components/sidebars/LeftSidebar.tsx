@@ -6,7 +6,6 @@ import { useTerminal } from "@/context/TerminalContext";
 import { AssetLogo } from "@/components/visual/AssetLogo";
 import type { CatalogAssetSeed } from "@/lib/catalog/default-assets";
 import {
-  formatAssetPrice,
   formatCompactUsd,
   formatSignedPercent,
   formatUnifiedAssetQuote,
@@ -37,7 +36,6 @@ export function LeftSidebarContent() {
   const [query, setQuery] = useState("");
   const [searchResults, setSearchResults] = useState<CatalogAssetSeed[]>([]);
 
-  const displayCurrency = preferences.displayCurrency;
   const { pulse: showPulse, watchlist: showWatchlist } = preferences.widgets;
 
   useEffect(() => {
@@ -82,6 +80,7 @@ export function LeftSidebarContent() {
     const ndx = assetsById.get("INDICES:NDX");
     const xu100 = assetsById.get("INDICES:XU100");
     const xbank = assetsById.get("INDICES:XBANK");
+    const usdtry = assetsById.get("FX:USDTRY");
     const eurtry = assetsById.get("FX:EURTRY");
     const eurusd = assetsById.get("FX:EURUSD");
     const usdjpy = assetsById.get("FX:USDJPY");
@@ -106,11 +105,11 @@ export function LeftSidebarContent() {
         rows: [
           {
             label: "Nasdaq 100",
-            value: ndx ? formatUnifiedAssetQuote(ndx, "USD", fxUsdTry) : "—",
+            value: ndx ? formatUnifiedAssetQuote(ndx) : "—",
           },
           {
             label: "S&P 500",
-            value: spx ? formatUnifiedAssetQuote(spx, "USD", fxUsdTry) : "—",
+            value: spx ? formatUnifiedAssetQuote(spx) : "—",
           },
           {
             label: t.pulseVix,
@@ -142,19 +141,17 @@ export function LeftSidebarContent() {
         rows: [
           {
             label: "BIST 100",
-            value: xu100
-              ? formatUnifiedAssetQuote(xu100, "TRY", fxUsdTry)
-              : "—",
+            value: xu100 ? formatUnifiedAssetQuote(xu100) : "—",
           },
           {
             label: "XBANK",
-            value: xbank
-              ? formatUnifiedAssetQuote(xbank, "TRY", fxUsdTry)
-              : "—",
+            value: xbank ? formatUnifiedAssetQuote(xbank) : "—",
           },
           {
             label: "USD / TRY",
-            value: `₺${fxUsdTry.toFixed(2)}`,
+            value: usdtry
+              ? formatUnifiedAssetQuote(usdtry)
+              : `₺${fxUsdTry.toFixed(2)}`,
           },
           {
             label: t.pulseBreadth,
@@ -172,13 +169,11 @@ export function LeftSidebarContent() {
         rows: [
           {
             label: "S&P 500",
-            value: spx ? formatUnifiedAssetQuote(spx, "USD", fxUsdTry) : "—",
+            value: spx ? formatUnifiedAssetQuote(spx) : "—",
           },
           {
             label: "BIST 100",
-            value: xu100
-              ? formatUnifiedAssetQuote(xu100, "TRY", fxUsdTry)
-              : "—",
+            value: xu100 ? formatUnifiedAssetQuote(xu100) : "—",
           },
           {
             label: t.pulseVix,
@@ -204,19 +199,21 @@ export function LeftSidebarContent() {
           },
           {
             label: "USD / TRY",
-            value: `₺${fxUsdTry.toFixed(2)}`,
+            value: usdtry
+              ? formatUnifiedAssetQuote(usdtry)
+              : `₺${fxUsdTry.toFixed(2)}`,
           },
           {
             label: "EUR / TRY",
-            value: eurtry ? `₺${eurtry.price.toFixed(2)}` : "—",
+            value: eurtry ? formatUnifiedAssetQuote(eurtry) : "—",
           },
           {
             label: "EUR / USD",
-            value: eurusd ? eurusd.price.toFixed(4) : "—",
+            value: eurusd ? formatUnifiedAssetQuote(eurusd) : "—",
           },
           {
             label: "USD / JPY",
-            value: usdjpy ? `¥${usdjpy.price.toFixed(2)}` : "—",
+            value: usdjpy ? formatUnifiedAssetQuote(usdjpy) : "—",
           },
         ],
       };
@@ -238,15 +235,15 @@ export function LeftSidebarContent() {
         rows: [
           {
             label: t.pulseGold,
-            value: gold ? formatAssetPrice(gold.price, "USD") : "—",
+            value: gold ? formatUnifiedAssetQuote(gold) : "—",
           },
           {
             label: t.pulseBrent,
-            value: brent ? formatAssetPrice(brent.price, "USD") : "—",
+            value: brent ? formatUnifiedAssetQuote(brent) : "—",
           },
           {
             label: t.pulseCopper,
-            value: copper ? formatAssetPrice(copper.price, "USD") : "—",
+            value: copper ? formatUnifiedAssetQuote(copper) : "—",
           },
           {
             label: t.pulseGoldSilver,
@@ -551,11 +548,7 @@ export function LeftSidebarContent() {
                     )}
                     <div className="num text-right">
                       <div className="text-xs font-semibold text-[var(--text-primary)]">
-                        {formatUnifiedAssetQuote(
-                          asset,
-                          displayCurrency,
-                          fxUsdTry
-                        )}
+                        {formatUnifiedAssetQuote(asset)}
                       </div>
                       <div
                         className={`text-[11px] font-medium ${

@@ -1,5 +1,6 @@
 import { globalMarketCache } from "@/lib/cache/swr-cache";
 import type { CatalogAssetSeed } from "@/lib/catalog/default-assets";
+import { resolveFxPrefix } from "@/lib/format/currency";
 import type { CurrencyCode, KlineBar, MarketType, UnifiedAsset } from "@/types/market";
 
 interface YahooChartResponse {
@@ -105,6 +106,9 @@ export async function fetchSingleYahooAsset(
       const closes = quote?.close ?? [];
       const volumes = quote?.volume ?? [];
 
+      // Yahoo quotes US grain & soft futures (ZW=F, ZC=F, KC=F) in US cents ("USX")
+      const unitScale = meta.currency === "USX" ? 0.01 : 1;
+
       const klines: KlineBar[] = [];
       for (let i = 0; i < timestamps.length; i++) {
         const ts = timestamps[i];
@@ -118,23 +122,26 @@ export async function fetchSingleYahooAsset(
         const v = volumes[i] ?? 0;
         klines.push({
           time: ts,
-          open: typeof o === "number" ? o : c,
-          high: typeof h === "number" ? h : c,
-          low: typeof l === "number" ? l : c,
-          close: c,
+          open: (typeof o === "number" ? o : c) * unitScale,
+          high: (typeof h === "number" ? h : c) * unitScale,
+          low: (typeof l === "number" ? l : c) * unitScale,
+          close: c * unitScale,
           volume: typeof v === "number" ? v : 0,
         });
       }
 
       const recentKlines = klines.slice(-36);
-      const price = meta.regularMarketPrice;
+      const price = meta.regularMarketPrice * unitScale;
 
       // Prefer previous session close for accurate 24h / daily percentage change
-      const prevClose =
+      const rawPrevClose =
         meta.previousClose ??
         meta.chartPreviousClose ??
-        (recentKlines.length > 1 ? recentKlines[0]?.close : price) ??
-        price;
+        undefined;
+      const prevClose =
+        typeof rawPrevClose === "number"
+          ? rawPrevClose * unitScale
+          : (recentKlines.length > 1 ? recentKlines[0]?.close : price) ?? price;
 
       const change24h =
         prevClose > 0 ? ((price - prevClose) / prevClose) * 100 : 0;
@@ -145,7 +152,16 @@ export async function fetchSingleYahooAsset(
           : [prevClose, price];
 
       const currency: CurrencyCode =
-        meta.currency === "TRY" || seed.market === "BIST" ? "TRY" : "USD";
+        meta.currency === "TRY" ||
+        seed.market === "BIST" ||
+        seed.currency === "TRY"
+          ? "TRY"
+          : "USD";
+
+      const resolvedFxPrefix =
+        seed.quoteFormat === "fx"
+          ? seed.fxPrefix ?? resolveFxPrefix(meta.currency, seed.symbol)
+          : seed.fxPrefix;
 
       const resolvedName =
         seed.name !== seed.symbol
@@ -163,14 +179,20 @@ export async function fetchSingleYahooAsset(
         currency,
         isIndex: seed.isIndex,
         quoteFormat: seed.quoteFormat,
-        fxPrefix: seed.fxPrefix,
+        fxPrefix: resolvedFxPrefix,
         price,
         change24h,
         volume24h:
           meta.regularMarketVolume ??
           recentKlines.reduce((acc, b) => acc + b.volume, 0),
-        high24h: meta.regularMarketDayHigh ?? price,
-        low24h: meta.regularMarketDayLow ?? price,
+        high24h:
+          typeof meta.regularMarketDayHigh === "number"
+            ? meta.regularMarketDayHigh * unitScale
+            : price,
+        low24h:
+          typeof meta.regularMarketDayLow === "number"
+            ? meta.regularMarketDayLow * unitScale
+            : price,
         sparkline,
         klines: recentKlines,
         updatedAt: Date.now(),
@@ -219,7 +241,7 @@ export async function fetchUsdTryRate(): Promise<number> {
       if (typeof rate === "number" && rate > 1) {
         return rate;
       }
-      return 36.5;
+      return 50.8;
     }
   );
 }
@@ -291,7 +313,19 @@ export async function searchYahooAssets(query: string): Promise<CatalogAssetSeed
           tvSymbol,
           name: item.shortname || item.longname || displaySym,
           market,
-          currency,
+          currency:
+            market === "FX" && cleanSym.toUpperCase().endsWith("TRY")
+              ? "TRY"
+              : currency,
+          isIndex: market === "INDICES" ? true : undefined,
+          quoteFormat:
+            market === "INDICES"
+              ? "points"
+              : market === "FX"
+                ? "fx"
+                : undefined,
+          fxPrefix:
+            market === "FX" ? resolveFxPrefix(undefined, cleanSym) : undefined,
         });
       }
 
@@ -324,6 +358,7 @@ export async function fetchYahooKlines(
         `/v8/finance/chart/${encoded}?interval=${spec.interval}&range=${spec.range}&includePrePost=false`
       );
       const result = data.chart?.result?.[0];
+      const unitScale = result?.meta?.currency === "USX" ? 0.01 : 1;
       const timestamps = result?.timestamp ?? [];
       const quote = result?.indicators?.quote?.[0];
       const raw: KlineBar[] = [];
@@ -340,10 +375,10 @@ export async function fetchYahooKlines(
         const v = quote?.volume?.[i];
         raw.push({
           time: ts,
-          open: typeof o === "number" && Number.isFinite(o) ? o : c,
-          high: typeof h === "number" && Number.isFinite(h) ? h : c,
-          low: typeof l === "number" && Number.isFinite(l) ? l : c,
-          close: c,
+          open: (typeof o === "number" && Number.isFinite(o) ? o : c) * unitScale,
+          high: (typeof h === "number" && Number.isFinite(h) ? h : c) * unitScale,
+          low: (typeof l === "number" && Number.isFinite(l) ? l : c) * unitScale,
+          close: c * unitScale,
           volume: typeof v === "number" && Number.isFinite(v) ? v : 0,
         });
       }
