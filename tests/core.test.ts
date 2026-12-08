@@ -26,7 +26,10 @@ import {
   isNativeOnlyQuoteAsset,
   resolveFxPrefix,
 } from "@/lib/format/currency";
-import { resolveAssetSeed } from "@/lib/catalog/default-assets";
+import {
+  CATALOG_BY_ID,
+  resolveAssetSeed,
+} from "@/lib/catalog/default-assets";
 import { getDeterministicMonogram } from "@/lib/logos/resolver";
 import {
   buildExchangeSessionEvents,
@@ -545,5 +548,56 @@ describe("SWR Cache, Cross-Currency FX & Logo Monogram Fallbacks", () => {
     const usOpeningSoonUtc = new Date("2026-01-14T14:15:00Z");
     const transitionEvents = buildExchangeSessionEvents(usOpeningSoonUtc, "en");
     expect(transitionEvents.some((e) => e.id.startsWith("session:us:opening:"))).toBe(true);
+  });
+
+  it("associates key benchmark indices with their respective stock tabs without polluting stock-only analytics", () => {
+    expect(CATALOG_BY_ID.get("INDICES:XU100")?.categories).toContain("BIST");
+    expect(CATALOG_BY_ID.get("INDICES:XBANK")?.categories).toContain("BIST");
+    expect(CATALOG_BY_ID.get("INDICES:NDX")?.categories).toContain("NASDAQ");
+    expect(CATALOG_BY_ID.get("INDICES:SPX")?.categories).toContain("SP500");
+    expect(CATALOG_BY_ID.get("INDICES:VIX")?.categories).toContain("SP500");
+
+    const xu100: UnifiedAsset = {
+      id: "INDICES:XU100",
+      symbol: "XU100",
+      providerSymbol: "XU100.IS",
+      name: "BIST 100",
+      market: "INDICES",
+      categories: ["INDICES", "BIST"],
+      currency: "TRY",
+      isIndex: true,
+      quoteFormat: "points",
+      price: 11_200,
+      change24h: 3.5,
+      volume24h: 0,
+      high24h: 11_250,
+      low24h: 10_800,
+      sparkline: [10_850, 11_200],
+      updatedAt: Date.now(),
+    };
+
+    const asels: UnifiedAsset = {
+      id: "BIST:ASELS",
+      symbol: "ASELS",
+      providerSymbol: "ASELS.IS",
+      name: "Aselsan",
+      market: "BIST",
+      currency: "TRY",
+      price: 120,
+      change24h: 2.1,
+      volume24h: 15_000_000,
+      high24h: 121,
+      low24h: 117,
+      sparkline: [118, 120],
+      updatedAt: Date.now(),
+    };
+
+    const bistTrending = rankTrendingAssets(
+      [xu100, asels],
+      "BIST",
+      "momentum",
+      new Map()
+    );
+    expect(bistTrending.map((a) => a.id)).toEqual(["BIST:ASELS"]);
   });
 });

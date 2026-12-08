@@ -28,6 +28,7 @@ interface SortableAssetCardProps {
   readonly closedLabel: string;
   readonly anomaly?: PulseAnomaly;
   readonly holding?: PortfolioPosition;
+  readonly badgeLabel?: string;
   readonly dragDisabled?: boolean;
   readonly onInspect: (assetId: string) => void;
   readonly onRemove: (assetId: string) => void;
@@ -50,6 +51,7 @@ export const SortableAssetCard = React.memo(function SortableAssetCard({
   closedLabel,
   anomaly,
   holding,
+  badgeLabel,
   dragDisabled = false,
   onInspect,
   onRemove,
@@ -166,9 +168,16 @@ export const SortableAssetCard = React.memo(function SortableAssetCard({
             >
               {displayName}
             </p>
-            <p className="num mt-0.5 truncate text-xs uppercase leading-tight text-[var(--text-muted)]">
-              {asset.symbol}
-            </p>
+            <div className="mt-0.5 flex items-center gap-1.5 min-w-0">
+              <p className="num truncate text-xs uppercase leading-tight text-[var(--text-muted)]">
+                {asset.symbol}
+              </p>
+              {badgeLabel && (
+                <span className="shrink-0 rounded bg-[var(--bg-page)]/55 px-1.5 py-[1px] text-[9.5px] font-medium tracking-wider text-[var(--text-secondary)]">
+                  {badgeLabel}
+                </span>
+              )}
+            </div>
           </div>
         </div>
 

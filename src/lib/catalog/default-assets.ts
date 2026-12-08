@@ -98,15 +98,17 @@ export const CATALOG_ASSETS: readonly CatalogAssetSeed[] = [
 
   // ============================================================================
   // 4. INDICES — Dedicated World, US, BIST & Macro Benchmark Points (15)
+  // Key market benchmarks also carry their equity tab in `categories` so each
+  // stock tab leads with its primary index card(s) (e.g. BIST -> XU100, XBANK).
   // ============================================================================
-  { id: "INDICES:SPX", symbol: "SPX", providerSymbol: "^GSPC", tvSymbol: "FOREXCOM:SPXUSD", name: "S&P 500", market: "INDICES", currency: "USD", isIndex: true, quoteFormat: "points", featuredInOverview: true },
-  { id: "INDICES:NDX", symbol: "NDX", providerSymbol: "^NDX", tvSymbol: "FOREXCOM:NSXUSD", name: "Nasdaq 100", market: "INDICES", currency: "USD", isIndex: true, quoteFormat: "points", featuredInOverview: true },
+  { id: "INDICES:SPX", symbol: "SPX", providerSymbol: "^GSPC", tvSymbol: "FOREXCOM:SPXUSD", name: "S&P 500", market: "INDICES", categories: ["INDICES", "SP500"], currency: "USD", isIndex: true, quoteFormat: "points", featuredInOverview: true },
+  { id: "INDICES:NDX", symbol: "NDX", providerSymbol: "^NDX", tvSymbol: "FOREXCOM:NSXUSD", name: "Nasdaq 100", market: "INDICES", categories: ["INDICES", "NASDAQ"], currency: "USD", isIndex: true, quoteFormat: "points", featuredInOverview: true },
   { id: "INDICES:DJI", symbol: "DJI", providerSymbol: "^DJI", tvSymbol: "FOREXCOM:DJI", name: "Dow Jones 30", market: "INDICES", currency: "USD", isIndex: true, quoteFormat: "points" },
   { id: "INDICES:RUT", symbol: "RUT", providerSymbol: "^RUT", tvSymbol: "TVC:RUT", name: "Russell 2000", market: "INDICES", currency: "USD", isIndex: true, quoteFormat: "points" },
-  { id: "INDICES:VIX", symbol: "VIX", providerSymbol: "^VIX", tvSymbol: "TVC:VIX", name: "CBOE Volatility", market: "INDICES", currency: "USD", isIndex: true, quoteFormat: "points", featuredInOverview: true },
-  { id: "INDICES:XU100", symbol: "XU100", providerSymbol: "XU100.IS", tvSymbol: "BIST:XU100", name: "BIST 100", market: "INDICES", currency: "TRY", isIndex: true, quoteFormat: "points", featuredInOverview: true },
+  { id: "INDICES:VIX", symbol: "VIX", providerSymbol: "^VIX", tvSymbol: "TVC:VIX", name: "CBOE Volatility", market: "INDICES", categories: ["INDICES", "SP500"], currency: "USD", isIndex: true, quoteFormat: "points", featuredInOverview: true },
+  { id: "INDICES:XU100", symbol: "XU100", providerSymbol: "XU100.IS", tvSymbol: "BIST:XU100", name: "BIST 100", market: "INDICES", categories: ["INDICES", "BIST"], currency: "TRY", isIndex: true, quoteFormat: "points", featuredInOverview: true },
   { id: "INDICES:XU030", symbol: "XU030", providerSymbol: "XU030.IS", tvSymbol: "BIST:XU030", name: "BIST 30", market: "INDICES", currency: "TRY", isIndex: true, quoteFormat: "points" },
-  { id: "INDICES:XBANK", symbol: "XBANK", providerSymbol: "XBANK.IS", tvSymbol: "BIST:XBANK", name: "BIST Banking", market: "INDICES", currency: "TRY", isIndex: true, quoteFormat: "points" },
+  { id: "INDICES:XBANK", symbol: "XBANK", providerSymbol: "XBANK.IS", tvSymbol: "BIST:XBANK", name: "BIST Banking", market: "INDICES", categories: ["INDICES", "BIST"], currency: "TRY", isIndex: true, quoteFormat: "points" },
   { id: "INDICES:XUSIN", symbol: "XUSIN", providerSymbol: "XUSIN.IS", tvSymbol: "BIST:XUSIN", name: "BIST Industrials", market: "INDICES", currency: "TRY", isIndex: true, quoteFormat: "points" },
   { id: "INDICES:XHOLD", symbol: "XHOLD", providerSymbol: "XHOLD.IS", tvSymbol: "BIST:XHOLD", name: "BIST Holding", market: "INDICES", currency: "TRY", isIndex: true, quoteFormat: "points" },
   { id: "INDICES:DAX", symbol: "DAX", providerSymbol: "^GDAXI", tvSymbol: "XETR:DAX", name: "Germany DAX", market: "INDICES", currency: "USD", isIndex: true, quoteFormat: "points" },

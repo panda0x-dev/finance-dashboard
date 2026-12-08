@@ -102,7 +102,10 @@ export function computeMarketHeatMatrix(
   return RADAR_MARKET_ORDER.map((market) => {
     const members = assets.filter((a) => {
       if (market === "SP500" || market === "NASDAQ") {
-        return a.market === market || (a.categories?.includes(market) ?? false);
+        return (
+          !a.isIndex &&
+          (a.market === market || (a.categories?.includes(market) ?? false))
+        );
       }
       return a.market === market;
     });

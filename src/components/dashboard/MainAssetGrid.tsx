@@ -50,6 +50,11 @@ export function MainAssetGrid() {
     })
   );
 
+  const isStockTab =
+    marketFilter === "NASDAQ" ||
+    marketFilter === "SP500" ||
+    marketFilter === "BIST";
+
   const visibleAssets = useMemo(() => {
     const ordered = preferences.cardOrder
       .map((id) => assetsById.get(id))
@@ -64,26 +69,33 @@ export function MainAssetGrid() {
         );
       });
 
-    if (sortOption === "custom") {
-      return ordered;
+    const sortList = (list: typeof ordered) => {
+      if (sortOption === "custom") return list;
+      const copy = [...list];
+      if (sortOption === "mcap_desc") {
+        copy.sort(
+          (a, b) =>
+            (b.marketCapUsd ?? b.volume24h ?? 0) -
+            (a.marketCapUsd ?? a.volume24h ?? 0)
+        );
+      } else if (sortOption === "change_desc") {
+        copy.sort((a, b) => b.change24h - a.change24h);
+      } else if (sortOption === "change_asc") {
+        copy.sort((a, b) => a.change24h - b.change24h);
+      } else if (sortOption === "volume_desc") {
+        copy.sort((a, b) => b.volume24h - a.volume24h);
+      }
+      return copy;
+    };
+
+    if (isStockTab) {
+      const benchmarkIndices = ordered.filter((a) => a.isIndex);
+      const equities = ordered.filter((a) => !a.isIndex);
+      return [...benchmarkIndices, ...sortList(equities)];
     }
 
-    const copy = [...ordered];
-    if (sortOption === "mcap_desc") {
-      copy.sort(
-        (a, b) =>
-          (b.marketCapUsd ?? b.volume24h ?? 0) -
-          (a.marketCapUsd ?? a.volume24h ?? 0)
-      );
-    } else if (sortOption === "change_desc") {
-      copy.sort((a, b) => b.change24h - a.change24h);
-    } else if (sortOption === "change_asc") {
-      copy.sort((a, b) => a.change24h - b.change24h);
-    } else if (sortOption === "volume_desc") {
-      copy.sort((a, b) => b.volume24h - a.volume24h);
-    }
-    return copy;
-  }, [preferences.cardOrder, assetsById, marketFilter, sortOption]);
+    return sortList(ordered);
+  }, [preferences.cardOrder, assetsById, marketFilter, sortOption, isStockTab]);
 
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
@@ -127,6 +139,13 @@ export function MainAssetGrid() {
                 closedLabel={t.marketClosed}
                 anomaly={anomalyByAssetId.get(asset.id)}
                 holding={portfolioByAssetId.get(asset.id)}
+                badgeLabel={
+                  isStockTab && asset.isIndex
+                    ? preferences.locale === "tr"
+                      ? "ENDEKS"
+                      : "INDEX"
+                    : undefined
+                }
                 dragDisabled={dragDisabled}
                 onInspect={setDetailAssetId}
                 onRemove={removeCardFromGrid}

@@ -92,8 +92,9 @@ export function LeftSidebarContent() {
     if (marketFilter === "NASDAQ" || marketFilter === "SP500") {
       const stocks = allAssets.filter(
         (a) =>
-          a.market === marketFilter ||
-          (a.categories?.includes(marketFilter) ?? false)
+          !a.isIndex &&
+          (a.market === marketFilter ||
+            (a.categories?.includes(marketFilter) ?? false))
       );
       const advancers = stocks.filter((a) => a.change24h >= 0).length;
       const idx = marketFilter === "NASDAQ" ? ndx : spx;

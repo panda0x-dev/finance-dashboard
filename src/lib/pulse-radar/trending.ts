@@ -114,6 +114,17 @@ export function rankTrendingAssets(
     if (marketFilter === "ALL") {
       return a.market !== "FX" && a.id !== "INDICES:VIX";
     }
+    if (
+      marketFilter === "NASDAQ" ||
+      marketFilter === "SP500" ||
+      marketFilter === "BIST"
+    ) {
+      return (
+        !a.isIndex &&
+        (a.market === marketFilter ||
+          (a.categories?.includes(marketFilter) ?? false))
+      );
+    }
     return (
       a.market === marketFilter ||
       (a.categories?.includes(marketFilter) ?? false)
